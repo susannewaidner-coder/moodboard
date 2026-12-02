@@ -365,7 +365,9 @@
         document.getElementById('folderSelectTitle').textContent = title;
         document.getElementById('folderSelectDesc').textContent = desc || '';
         const dd = document.getElementById('folderSelectDropdown');
-        dd.innerHTML = options.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+        dd.innerHTML = options.map((o) => `<option value="${escapeHtml(o.value)}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</option>`).join('');
+        const firstValid = options.find((o) => !o.disabled);
+        if (firstValid) dd.value = firstValid.value;
         document.getElementById('folderSelectConfirmBtn').textContent = confirmText;
         pendingFolderSelectCb = onConfirm;
         openModal('folderSelectModal');
@@ -500,15 +502,34 @@
         if (includeRoot && state.rootFolderId && !excludeSubtreeIds.has(state.rootFolderId) && !excludeSelfIds.has(state.rootFolderId)) {
           opts.push({ value: state.rootFolderId, label: '📁 Moodboards (Hauptebene)' });
         }
+        function sortChildren(list, pId) {
+          const order = Array.isArray(state.folderOrder && state.folderOrder[pId]) ? state.folderOrder[pId] : null;
+          if (!order || order.length === 0) return list;
+          const idxMap = new Map(order.map((id, i) => [id, i]));
+          return list.slice().sort((a, b) => {
+            const ia = idxMap.has(a.id) ? idxMap.get(a.id) : Infinity;
+            const ib = idxMap.has(b.id) ? idxMap.get(b.id) : Infinity;
+            return ia - ib;
+          });
+        }
         function walk(parentId, prefix = '') {
-          const children = state.folders.filter((f) => (f.parents || []).includes(parentId) && !excludeSubtreeIds.has(f.id));
+          const children = sortChildren(
+            state.folders.filter((f) => (f.parents || []).includes(parentId) && !excludeSubtreeIds.has(f.id)),
+            parentId
+          );
           for (const ch of children) {
             const icon = getFolderIcon(ch.id);
             const labelName = ch.name === '_Inventory' ? 'Inventar' : (ch.name === '_Recipes' ? 'Rezepte' : ch.name);
+            const startIdx = opts.length;
             if (!excludeSelfIds.has(ch.id)) {
               opts.push({ value: ch.id, label: `${prefix}${icon} ${labelName}` });
+              walk(ch.id, prefix + '  ↳ ');
+            } else {
+              walk(ch.id, prefix + '  ↳ ');
+              if (opts.length > startIdx) {
+                opts.splice(startIdx, 0, { value: '', label: `${prefix}${icon} ${labelName} (aktueller Ordner)`, disabled: true });
+              }
             }
-            walk(ch.id, prefix + '  ↳ ');
           }
         }
         if (state.rootFolderId) walk(state.rootFolderId, '');
