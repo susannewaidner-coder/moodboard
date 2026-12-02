@@ -16,6 +16,11 @@
         const isRecActive = state.activeFolderId && isRecipesFolder(state.activeFolderId);
         if (tabsEl) tabsEl.style.display = (state.mode === 'unauthenticated' || state.quickView || isInvActive || isRecActive) ? 'none' : 'flex';
 
+        const invRootOpenEl = document.getElementById('sidebarInventoryRootOpen');
+        if (invRootOpenEl) invRootOpenEl.style.color = (!state.quickView && state.activeFolderId === state.inventoryRootId) ? 'var(--accent-oak)' : '';
+        const recRootOpenEl = document.getElementById('sidebarRecipesRootOpen');
+        if (recRootOpenEl) recRootOpenEl.style.color = (!state.quickView && state.activeFolderId === state.recipesRootId) ? 'var(--accent-oak)' : '';
+
         if (state.mode === 'unauthenticated') {
           treeEl.innerHTML = '<div style="padding:8px 10px; font-size:0.82rem; color:var(--text-muted);">Verbinde Google Drive oder starte den Demo-Modus.</div>';
           if (invTreeEl) invTreeEl.innerHTML = '';
@@ -1758,6 +1763,15 @@
           return;
         }
         promptCreateFolder(state.recipesRootId);
+      });
+
+      const invRootOpenBtn = document.getElementById('sidebarInventoryRootOpen');
+      if (invRootOpenBtn) invRootOpenBtn.addEventListener('click', () => {
+        if (state.inventoryRootId) { openFolder(state.inventoryRootId); closeMobileSidebar(); }
+      });
+      const recRootOpenBtn = document.getElementById('sidebarRecipesRootOpen');
+      if (recRootOpenBtn) recRootOpenBtn.addEventListener('click', () => {
+        if (state.recipesRootId) { openFolder(state.recipesRootId); closeMobileSidebar(); }
       });
 
       document.getElementById('addImageBtn').addEventListener('click', () => {

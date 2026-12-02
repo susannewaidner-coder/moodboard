@@ -9,7 +9,7 @@
   <title>Moodboard &amp; Projekt-Planer — Google Drive</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8F7F4'/%3E%3Crect x='8' y='8' width='22' height='28' rx='5' fill='%231C4430'/%3E%3Crect x='34' y='8' width='22' height='18' rx='5' fill='%23C59B6D'/%3E%3Crect x='8' y='40' width='22' height='16' rx='5' fill='%239CAF9E'/%3E%3Crect x='34' y='30' width='22' height='26' rx='5' fill='%23262927'/%3E%3Ccircle cx='45' cy='43' r='5' fill='%23F8F7F4'/%3E%3C/svg%3E" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.0.80" />
+  <link rel="stylesheet" href="css/styles.css?v=1.0.81" />
 </head>
 </head>
 <body>
@@ -42,14 +42,14 @@
         </div>
         <div id="folderTree"></div>
 
-        <div id="sidebarInventoryRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Ordner hier ablegen, um ihn auf die oberste Inventar-Ebene zu verschieben">
-          <span>📦 Inventar</span>
+        <div id="sidebarInventoryRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Klicken zum Öffnen · Ordner hier ablegen für oberste Inventar-Ebene">
+          <span id="sidebarInventoryRootOpen" style="cursor:pointer; flex:1;" title="Inventar-Hauptordner öffnen">📦 Inventar</span>
           <button id="newInventoryFolderBtn" class="btn-icon" type="button" title="Neuen Inventar-Ordner anlegen">＋</button>
         </div>
         <div id="inventoryTree"></div>
 
-        <div id="sidebarRecipesRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Ordner hier ablegen, um ihn auf die oberste Rezepte-Ebene zu verschieben">
-          <span>🍳 Rezepte</span>
+        <div id="sidebarRecipesRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Klicken zum Öffnen · Ordner hier ablegen für oberste Rezepte-Ebene">
+          <span id="sidebarRecipesRootOpen" style="cursor:pointer; flex:1;" title="Rezepte-Hauptordner öffnen">🍳 Rezepte</span>
           <button id="newRecipesFolderBtn" class="btn-icon" type="button" title="Neuen Rezepte-Ordner anlegen">＋</button>
         </div>
         <div id="recipesTree"></div>
@@ -862,9 +862,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.0.80"></script>
-  <script defer src="js/views.js?v=1.0.80"></script>
-  <script defer src="js/canvas-home.js?v=1.0.80"></script>
-  <script defer src="js/ai-pdf.js?v=1.0.80"></script>
+  <script defer src="js/core.js?v=1.0.81"></script>
+  <script defer src="js/views.js?v=1.0.81"></script>
+  <script defer src="js/canvas-home.js?v=1.0.81"></script>
+  <script defer src="js/ai-pdf.js?v=1.0.81"></script>
 </body>
 </html>
