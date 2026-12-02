@@ -217,6 +217,17 @@
       box-shadow: inset 3px 0 0 var(--accent-oak);
     }
 
+    .tree-row.dragging {
+      opacity: 0.45;
+    }
+
+    .drop-target-folder {
+      outline: 2px dashed var(--accent-oak) !important;
+      outline-offset: -2px;
+      background-color: var(--card-subtle) !important;
+      border-radius: var(--radius-sm);
+    }
+
     .tree-toggle {
       width: 18px;
       height: 18px;
