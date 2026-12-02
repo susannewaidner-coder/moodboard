@@ -914,7 +914,7 @@
                 <button id="bulkClearBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>Aufheben</button>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${!isInvFolder ? `<button id="bulkMoveToInvBtn" class="btn btn-oak btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📦 Ins Inventar</button>` : ''}
+                ${!isInvFolder && !isRecipesFolder(folderId) ? `<button id="bulkMoveToInvBtn" class="btn btn-oak btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📦 Ins Inventar</button><button id="bulkMoveToRecBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🍳 In Rezepte</button>` : ''}
                 <button id="bulkMoveFolderBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📁 Verschieben</button>
                 <button id="bulkSetLocBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📍 Lagerort</button>
                 <button id="bulkToggleCanvasBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🎨 Moodboard an/aus</button>
@@ -951,7 +951,9 @@
           renderGalleryView(container, statsEl, folderId);
         });
         const bulkMoveInv = document.getElementById('bulkMoveToInvBtn');
-        if (bulkMoveInv) bulkMoveInv.addEventListener('click', () => bulkMoveItemsToInventory(folderId));
+        if (bulkMoveInv) bulkMoveInv.addEventListener('click', () => bulkMoveItemsToInventory(folderId, state.selectedGalleryIds, 'inventory'));
+        const bulkMoveRec = document.getElementById('bulkMoveToRecBtn');
+        if (bulkMoveRec) bulkMoveRec.addEventListener('click', () => bulkMoveItemsToInventory(folderId, state.selectedGalleryIds, 'recipes'));
         const bulkMoveFolder = document.getElementById('bulkMoveFolderBtn');
         if (bulkMoveFolder) bulkMoveFolder.addEventListener('click', () => bulkMoveItemsToFolder(folderId));
         const bulkLoc = document.getElementById('bulkSetLocBtn');
@@ -1363,13 +1365,13 @@
             menu.className = 'tree-menu-popover';
             menu.style.top = `${Math.min(window.innerHeight - 130, rect.bottom + 4)}px`;
             menu.style.left = `${Math.max(10, Math.min(window.innerWidth - 195, rect.right - 180))}px`;
-            const canMoveToInv = !isInventoryFolder(fId) && item.type !== 'ref';
+            const canMoveToInv = !isInventoryFolder(fId) && !isRecipesFolder(fId) && item.type !== 'ref';
             const delLabel = item.type === 'ref' ? '🔗 Aus Projekt entfernen' : '🗑 Löschen';
             menu.innerHTML = `
               <button class="tree-menu-item" data-im-action="canvas" type="button">
                 ${item.canvasHidden ? '🎨 Auf Moodboard zeigen' : '🎨 Vom Moodboard ausblenden'}
               </button>
-              ${canMoveToInv ? '<button class="tree-menu-item" data-im-action="move-inv" type="button">📦 Ins Inventar verschieben</button>' : ''}
+              ${canMoveToInv ? '<button class="tree-menu-item" data-im-action="move-inv" type="button">📦 Ins Inventar verschieben</button><button class="tree-menu-item" data-im-action="move-rec" type="button">🍳 In Rezepte verschieben</button>' : ''}
               <button class="tree-menu-item" data-im-action="delete" type="button" style="color:var(--danger);">
                 ${delLabel}
               </button>
@@ -1385,7 +1387,14 @@
             if (moveInvBtn) {
               moveInvBtn.addEventListener('click', () => {
                 menu.remove();
-                openMoveToInventoryModal(item, fId);
+                openMoveToInventoryModal(item, fId, 'inventory');
+              });
+            }
+            const moveRecBtn = menu.querySelector('[data-im-action="move-rec"]');
+            if (moveRecBtn) {
+              moveRecBtn.addEventListener('click', () => {
+                menu.remove();
+                openMoveToInventoryModal(item, fId, 'recipes');
               });
             }
             menu.querySelector('[data-im-action="delete"]').addEventListener('click', () => {
@@ -2406,28 +2415,32 @@
         setTimeout(() => showSyncStatus('', false), 2600);
       });
 
-      async function openMoveToInventoryModal(item, sourceFolderId) {
-        const invFolders = getInventoryFolders();
+      async function openMoveToInventoryModal(item, sourceFolderId, scope = 'inventory') {
+        const isRec = scope === 'recipes';
+        const invFolders = isRec ? getRecipesFolders() : getInventoryFolders();
         if (invFolders.length === 0) {
-          await uiAlert('Kein Inventar-Ordner vorhanden.');
+          await uiAlert(isRec ? 'Kein Rezepte-Ordner vorhanden.' : 'Kein Inventar-Ordner vorhanden.');
           return;
         }
-        pendingMoveToInv = { item, sourceFolderId };
+        pendingMoveToInv = { item, sourceFolderId, scope };
+        const titleEl = document.getElementById('moveToInventoryTitle');
+        if (titleEl) titleEl.textContent = isRec ? '🍳 In Rezepte verschieben' : '📦 Ins Inventar verschieben';
         const sel = document.getElementById('moveToInvFolderSelect');
         sel.innerHTML = invFolders.map((f) =>
-          `<option value="${escapeHtml(f.id)}">📦 ${escapeHtml(f.name === '_Inventory' ? 'Inventar (Hauptordner)' : f.name)}</option>`
+          `<option value="${escapeHtml(f.id)}">${isRec ? '🍳' : '📦'} ${escapeHtml(f.name === '_Inventory' ? 'Inventar (Hauptordner)' : (f.name === '_Recipes' ? 'Rezepte (Hauptordner)' : f.name))}</option>`
         ).join('');
         openModal('moveToInventoryModal');
       }
 
       document.getElementById('moveToInvConfirmBtn').addEventListener('click', async () => {
         if (!pendingMoveToInv) return;
-        const { item, sourceFolderId } = pendingMoveToInv;
+        const { item, sourceFolderId, scope = 'inventory' } = pendingMoveToInv;
+        const isRec = scope === 'recipes';
         const targetInvId = document.getElementById('moveToInvFolderSelect').value;
         if (!targetInvId) return;
 
         closeModal('moveToInventoryModal');
-        showSyncStatus('Verschiebe Element ins Inventar…', true);
+        showSyncStatus(isRec ? 'Verschiebe Element in Rezepte…' : 'Verschiebe Element ins Inventar…', true);
         try {
           await ensureFoldersLoaded([targetInvId]);
           const sourceFc = state.folderContents[sourceFolderId];
@@ -2471,7 +2484,7 @@
             scheduleBoardSave(sourceFolderId);
           }
           renderMainView();
-          showSyncStatus('✅ Ins Inventar verschoben & verknüpft', true);
+          showSyncStatus(isRec ? '✅ In Rezepte verschoben & verknüpft' : '✅ Ins Inventar verschoben & verknüpft', true);
           setTimeout(() => showSyncStatus('', false), 2600);
         } catch (err) {
           await uiAlert('Fehler beim Verschieben: ' + err.message, 'Fehler');
@@ -2553,18 +2566,19 @@
         }
       }
 
-      async function bulkMoveItemsToInventory(sourceFolderId, idSet = state.selectedGalleryIds) {
-        const invFolders = getInventoryFolders();
+      async function bulkMoveItemsToInventory(sourceFolderId, idSet = state.selectedGalleryIds, scope = 'inventory') {
+        const isRec = scope === 'recipes';
+        const invFolders = isRec ? getRecipesFolders() : getInventoryFolders();
         if (invFolders.length === 0) return;
         const sourceFcPre = state.folderContents[sourceFolderId];
         const preTargets = sourceFcPre ? (sourceFcPre.board.items || []).filter((it) => idSet.has(it.id) && it.type !== 'ref') : [];
         const options = invFolders.map((f) => ({
           value: f.id,
-          label: `📦 ${f.name === '_Inventory' ? 'Inventar (Hauptordner)' : f.name}`
+          label: `${isRec ? '🍳' : '📦'} ${f.name === '_Inventory' ? 'Inventar (Hauptordner)' : (f.name === '_Recipes' ? 'Rezepte (Hauptordner)' : f.name)}`
         }));
         openFolderSelectModal({
-          title: `${preTargets.length || idSet.size} Element(e) ins Inventar verschieben`,
-          desc: 'Die ausgewählten Elemente werden ins Inventar verschoben und bleiben hier als Verknüpfung erhalten.',
+          title: `${preTargets.length || idSet.size} Element(e) ${isRec ? 'in Rezepte' : 'ins Inventar'} verschieben`,
+          desc: `Die ausgewählten Elemente werden ${isRec ? 'in die Rezepte' : 'ins Inventar'} verschoben und bleiben hier als Verknüpfung erhalten.`,
           options,
           confirmText: 'Verschieben & verknüpfen',
           onConfirm: async (targetInvId) => {
@@ -2575,7 +2589,7 @@
               await uiAlert('Die ausgewählten Elemente sind bereits Verknüpfungen.');
               return;
             }
-            showSyncStatus(`Verschiebe ${targets.length} Element(e) ins Inventar…`, true);
+            showSyncStatus(`Verschiebe ${targets.length} Element(e) ${isRec ? 'in Rezepte' : 'ins Inventar'}…`, true);
             try {
               for (const it of targets) {
                 await moveRawItemBetweenFolders(it, sourceFolderId, targetInvId, true);
@@ -2591,7 +2605,7 @@
               if (idSet === state.selectedCanvasIds) state.selectedCanvasIds.clear();
               state.gallerySelectMode = false;
               renderMainView();
-              showSyncStatus(`✅ ${targets.length} Element(e) ins Inventar verschoben`, true);
+              showSyncStatus(`✅ ${targets.length} Element(e) ${isRec ? 'in Rezepte' : 'ins Inventar'} verschoben`, true);
               setTimeout(() => showSyncStatus('', false), 2600);
             } catch (err) {
               await uiAlert('Fehler beim Verschieben: ' + err.message, 'Fehler');

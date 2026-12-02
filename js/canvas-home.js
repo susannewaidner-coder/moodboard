@@ -476,7 +476,7 @@
                 <button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button>
                 <button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>
                 ${firstSel && firstSel.kind === 'item' ? '<button class="btn btn-sm" id="selResetBtn" type="button" title="Form, Rand, Schatten, Ausschnitt &amp; Format zurücksetzen">↺</button>' : ''}
-                ${!isInventoryFolder(folderId) && selectedList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventar verschieben &amp; verknüpfen">📦 Ins Inventar</button>' : ''}
+                ${!isInventoryFolder(folderId) && !isRecipesFolder(folderId) && selectedList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventar verschieben &amp; verknüpfen">📦 Ins Inventar</button><button class="btn btn-sm" id="selMoveToRecBtn" type="button" title="Ausgewählte Bilder in Rezepte verschieben &amp; verknüpfen">🍳 In Rezepte</button>' : ''}
                 <button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>
               </span>
             ` : `<span style="color:var(--text-muted);">Klicke auf ein Element auf dem Board, um Form, Rand, Ausschnitt oder Ebene anzupassen…</span>`}
@@ -1147,7 +1147,11 @@
 
         const selMoveInvBtn = document.getElementById('selMoveToInvBtn');
         if (selMoveInvBtn) selMoveInvBtn.addEventListener('click', () => {
-          bulkMoveItemsToInventory(folderId, state.selectedCanvasIds);
+          bulkMoveItemsToInventory(folderId, state.selectedCanvasIds, 'inventory');
+        });
+        const selMoveRecBtn = document.getElementById('selMoveToRecBtn');
+        if (selMoveRecBtn) selMoveRecBtn.addEventListener('click', () => {
+          bulkMoveItemsToInventory(folderId, state.selectedCanvasIds, 'recipes');
         });
 
         const selRemoveBtn = document.getElementById('selRemoveCanvasBtn');
