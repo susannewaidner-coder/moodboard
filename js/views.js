@@ -361,6 +361,38 @@
       });
 
       const FOLDER_ICON_PRESETS = ['🎄', '🕯️', '🎁', '⭐', '❄️', '🌿', '🌸', '🌷', '☀️', '🍂', '🎃', '🐣', '🏡', '🛋️', '🍽️', '🪑', '🛏️', '🪴', '🎨', '✂️', '🧶', '📦', '📁', '✨', '💡', '🛒', '❤️', '🎉'];
+      const FOLDER_ICON_CATEGORIES = [
+        {
+          label: '🎄 Feste, Saison & Stimmung',
+          keywords: 'weihnachten advent winter ostern herbst frühling sommer fest party geschenk kerze stern schnee',
+          icons: ['🎄', '🎅', '🤶', '🧑‍🎄', '🦌', '⛄', '❄️', '🌨️', '🌟', '⭐', '✨', '🕯️', '🪔', '🎁', '🎀', '🧦', '🔔', '🎊', '🎉', '🎈', '🪩', '🎆', '🎇', '🐣', '🐇', '🥚', '🎃', '👻', '🦇', '🍂', '🍁', '☀️', '🌤️', '🌈', '🔥', '🪵']
+        },
+        {
+          label: '🏡 Wohnen, Möbel & Deko',
+          keywords: 'haus wohnen möbel sofa stuhl tisch bett lampe spiegel bild rahmen deko bad küche',
+          icons: ['🏡', '🏠', '🏘️', '🛋️', '🪑', '🛏️', '🪞', '🖼️', '🕰️', '⏰', '💡', '🔦', '🏮', '🕯️', '🛁', '🚿', '🧴', '🧺', '🧹', '🚪', '🪟', '🪜', '🏺', '🪴', '💐', '🧸', '📚', '📖', '🎵', '🎶']
+        },
+        {
+          label: '🌿 Natur, Pflanzen & Blumen',
+          keywords: 'blume pflanze baum blatt garten natur kranz rose tulpe grün',
+          icons: ['🌿', '🌱', '🪴', '🌲', '🌳', '🌴', '🎋', '🎍', '🌾', '🍀', '☘️', '🍃', '🍂', '🍁', '🌸', '🌺', '🌻', '🌼', '🌷', '🌹', '🥀', '🪷', '💐', '🪻', '🍄', '🌰', '🐚', '🪨', '🌊', '🌙']
+        },
+        {
+          label: '🎨 Basteln, Material & Handarbeit',
+          keywords: 'basteln malen farbe pinsel schere stoff wolle nähen werkzeug papier',
+          icons: ['🎨', '🖌️', '🖍️', '✏️', '✒️', '🖊️', '✂️', '📏', '📐', '📌', '📍', '📎', '🧵', '🪡', '🧶', '🪢', '🧤', '🧣', '👜', '🛍️', '🏷️', '📦', '📫', '🪵', '🔨', '🔧', '🪛', '⚙️', '🧲', '🔮']
+        },
+        {
+          label: '🍽️ Tisch, Küche & Backen',
+          keywords: 'tisch essen kochen backen kuchen plätzchen kaffee tee wein glas teller besteck',
+          icons: ['🍽️', '🍴', '🥄', '🔪', '🥣', '🥗', '🍲', '🫖', '☕', '🍵', '🥛', '🍷', '🥂', '🍾', '🍸', '🧁', '🍰', '🎂', '🍪', '🍩', '🥐', '🥨', '🥖', '🍞', '🍫', '🍬', '🍭', '🍯', '🍎', '🍊', '🍋', '🍇', '🍓', '🍒']
+        },
+        {
+          label: '🔴 Farben, Formen & Organisation',
+          keywords: 'farbe kreis herz stern quadrat ordner liste einkauf kamera musik buch',
+          icons: ['❤️', '🧡', '💛', '💚', '🩵', '💙', '💜', '🤎', '🖤', '🤍', '🩷', '🔴', '🟠', '🟡', '🟢', '🔵', '🟣', '🟤', '⚫', '⚪', '🔶', '🔷', '🔸', '🔹', '📁', '📂', '🗂️', '📋', '📝', '✅', '🛒', '💰', '📷', '📸']
+        }
+      ];
       let pendingIconFolderId = null;
 
       async function applyFolderIcon(folderId, icon) {
@@ -372,6 +404,55 @@
         await saveFolderIcons();
       }
 
+      function renderFolderIconPicker(cur, query = '') {
+        const grid = document.getElementById('folderIconGrid');
+        const moreWrap = document.getElementById('folderIconMoreWrap');
+        if (!grid || !moreWrap) return;
+        const q = query.trim().toLowerCase();
+
+        const renderBtns = (list) => list.map((em) => `
+          <button type="button" class="btn btn-sm ${cur === em ? 'btn-primary' : ''}" data-pick-ficon="${em}" style="font-size:1.25rem; padding:6px 0; justify-content:center;">${em}</button>
+        `).join('');
+
+        if (!q) {
+          grid.style.display = 'grid';
+          grid.innerHTML = renderBtns(FOLDER_ICON_PRESETS);
+          moreWrap.innerHTML = FOLDER_ICON_CATEGORIES.map((cat) => `
+            <div style="margin-bottom:10px;">
+              <div style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); margin-bottom:5px;">${cat.label}</div>
+              <div style="display:grid; grid-template-columns:repeat(9, 1fr); gap:4px;">
+                ${renderBtns(cat.icons)}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          grid.style.display = 'none';
+          const matchedCats = FOLDER_ICON_CATEGORIES.filter((cat) =>
+            cat.label.toLowerCase().includes(q) ||
+            cat.keywords.toLowerCase().includes(q) ||
+            cat.icons.some((em) => em.includes(q))
+          );
+          if (matchedCats.length === 0) {
+            moreWrap.innerHTML = '<div style="padding:14px; text-align:center; font-size:0.82rem; color:var(--text-muted);">Kein passendes Icon gefunden. Du kannst unten ein beliebiges eigenes Emoji einfügen (Win + .).</div>';
+          } else {
+            moreWrap.innerHTML = matchedCats.map((cat) => `
+              <div style="margin-bottom:10px;">
+                <div style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); margin-bottom:5px;">${cat.label}</div>
+                <div style="display:grid; grid-template-columns:repeat(9, 1fr); gap:4px;">
+                  ${renderBtns(cat.icons)}
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+
+        [grid, moreWrap].forEach((scope) => {
+          scope.querySelectorAll('[data-pick-ficon]').forEach((btn) => {
+            btn.addEventListener('click', () => applyFolderIcon(pendingIconFolderId, btn.getAttribute('data-pick-ficon')));
+          });
+        });
+      }
+
       function promptFolderIcon(folderId) {
         const folder = state.folders.find((f) => f.id === folderId);
         if (!folder) return;
@@ -379,13 +460,12 @@
         document.getElementById('folderIconTitle').textContent = `🎨 Icon für „${folder.name}“`;
         const cur = state.folderIcons[folderId] || '';
         document.getElementById('customFolderIconInput').value = cur;
-        const grid = document.getElementById('folderIconGrid');
-        grid.innerHTML = FOLDER_ICON_PRESETS.map((em) => `
-          <button type="button" class="btn btn-sm ${cur === em ? 'btn-primary' : ''}" data-pick-ficon="${em}" style="font-size:1.3rem; padding:8px 0; justify-content:center;">${em}</button>
-        `).join('');
-        grid.querySelectorAll('[data-pick-ficon]').forEach((btn) => {
-          btn.addEventListener('click', () => applyFolderIcon(pendingIconFolderId, btn.getAttribute('data-pick-ficon')));
-        });
+        const searchInp = document.getElementById('folderIconSearchInput');
+        if (searchInp) {
+          searchInp.value = '';
+          searchInp.oninput = () => renderFolderIconPicker(cur, searchInp.value);
+        }
+        renderFolderIconPicker(cur, '');
         openModal('folderIconModal');
       }
 
