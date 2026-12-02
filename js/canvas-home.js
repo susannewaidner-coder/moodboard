@@ -320,6 +320,7 @@
                   <button id="canvasAddImageBtn" class="tree-menu-item" type="button">🖼️ Bild hochladen</button>
                   <button id="canvasAddBookmarkBtn" class="tree-menu-item" type="button">🔗 Web-Bookmark</button>
                   <button id="canvasAddFromInvBtn" class="tree-menu-item" type="button">📦 Aus Inventar</button>
+                  <button id="canvasAddFromRecipesBtn" class="tree-menu-item" type="button">🍳 Aus Rezepten</button>
                   <button id="canvasAddPlaceholderBtn" class="tree-menu-item" type="button">⬜ Platzhalter</button>
                   <button id="canvasAddTextBtn" class="tree-menu-item" type="button">🔤 Text / Badge</button>
                   <button id="canvasAddPaletteBtn" class="tree-menu-item" type="button">🎨 Farbpalette</button>
@@ -805,7 +806,9 @@
           document.getElementById('canvasResetViewBtn').textContent = `${Math.round(state.canvasZoom * 100)} %`;
         });
         const invCanvasBtn = document.getElementById('canvasAddFromInvBtn');
-        if (invCanvasBtn) invCanvasBtn.addEventListener('click', () => openInventoryPickerModal(folderId));
+        if (invCanvasBtn) invCanvasBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'inventory'));
+        const recCanvasBtn = document.getElementById('canvasAddFromRecipesBtn');
+        if (recCanvasBtn) recCanvasBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'recipes'));
         document.getElementById('canvasZoomOutBtn').addEventListener('click', () => {
           state.canvasZoom = Math.max(0.35, +(state.canvasZoom - 0.15).toFixed(2));
           stage.style.transform = `scale(${state.canvasZoom})`;

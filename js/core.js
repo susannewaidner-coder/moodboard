@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.0.77';
+      const APP_VERSION = 'v1.0.78';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -700,6 +700,11 @@
         return false;
       }
 
+      function getRecipesFolders() {
+        if (!state.recipesRootId) return [];
+        return state.folders.filter((f) => isRecipesFolder(f.id));
+      }
+
       function resolveBoardItem(item, sourceFolderId = null) {
         if (!item) return null;
         if (item.type !== 'ref') {
@@ -716,7 +721,7 @@
         const invContent = state.folderContents[resolvedFolderId];
         let orig = invContent ? (invContent.board.items || []).find((i) => i.id === item.refItemId) : null;
         if (!orig) {
-          for (const invF of getInventoryFolders()) {
+          for (const invF of [...getInventoryFolders(), ...getRecipesFolders()]) {
             const fc = state.folderContents[invF.id];
             const found = fc ? (fc.board.items || []).find((i) => i.id === item.refItemId) : null;
             if (found) {
@@ -781,8 +786,8 @@
           return !fc || !(fc.board.items || []).some((x) => x.id === it.refItemId);
         });
         if (hasMissing && typeof ensureFoldersLoaded === 'function') {
-          const allInv = getInventoryFolders().map((f) => f.id).filter((id) => !state.folderContents[id]);
-          if (allInv.length > 0) await ensureFoldersLoaded(allInv);
+          const allRefs = [...getInventoryFolders(), ...getRecipesFolders()].map((f) => f.id).filter((id) => !state.folderContents[id]);
+          if (allRefs.length > 0) await ensureFoldersLoaded(allRefs);
         }
       }
 

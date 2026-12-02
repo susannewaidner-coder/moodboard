@@ -887,7 +887,7 @@
                 <option value="price_desc" ${state.gallerySort === 'price_desc' ? 'selected' : ''}>Preis (absteigend)</option>
               </select>
 
-              ${!isInvFolder ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button>' : ''}
+              ${!isInvFolder && !isRecipesFolder(folderId) ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button><button id="openRecipesPickerBtn" class="btn btn-sm" type="button" title="Rezepte hier verknüpfen">🍳 Aus Rezepten</button>' : ''}
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
               <button id="manageTagsBtn" class="btn btn-sm" type="button" title="Tag-Liste verwalten">⚙️ Tags</button>
               <button id="manageLocationsBtn" class="btn btn-sm" type="button" title="Lagerorte verwalten">📍 Lagerorte</button>
@@ -973,7 +973,9 @@
         document.getElementById('manageTagsBtn').addEventListener('click', openTagsManagerModal);
         document.getElementById('manageLocationsBtn').addEventListener('click', openLocationsManagerModal);
         const invPickBtn = document.getElementById('openInventoryPickerBtn');
-        if (invPickBtn) invPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId));
+        if (invPickBtn) invPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'inventory'));
+        const recPickBtn = document.getElementById('openRecipesPickerBtn');
+        if (recPickBtn) recPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'recipes'));
         document.getElementById('openRaindropImportBtn').addEventListener('click', () => {
           document.getElementById('raindropCsvInput').value = '';
           document.getElementById('raindropCsvSummary').textContent = 'Noch keine Datei ausgewählt.';
@@ -1099,7 +1101,7 @@
                     : `<div class="doc-icon-box"><span>🔗</span><span class="doc-icon-label">Web-Link</span></div>`)
               }
               <span class="item-type-badge">${badge}</span>
-              ${item.isRef ? '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventar">🔗 Inventar</span>' : ''}
+              ${item.isRef ? (isRecipesFolder(item.targetFolderId) ? '<span class="item-ref-badge" title="Verknüpftes Rezept">🍳 Rezept</span>' : '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventar">🔗 Inventar</span>') : ''}
               <span class="price-badge status-${shopStatus}">${badgeText}</span>
             </div>
             <div class="item-body">
@@ -1431,16 +1433,17 @@
 
         const isRef = item.type === 'ref';
         const isInv = isInventoryFolder(targetFolderId);
+        const isRec = isRecipesFolder(targetFolderId);
         const msg = isRef
-          ? 'Verknüpfung aus diesem Projekt entfernen? (Das Original im Inventar bleibt erhalten.)'
-          : (isInv
-            ? 'Dieses Original-Element wirklich aus dem Inventar löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.'
+          ? 'Verknüpfung aus diesem Projekt entfernen? (Das Original bleibt erhalten.)'
+          : ((isInv || isRec)
+            ? `Dieses Original-Element wirklich aus ${isRec ? 'den Rezepten' : 'dem Inventar'} löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.`
             : 'Dieses Element wirklich entfernen?');
         if (!(await uiConfirm(msg, isRef ? 'Verknüpfung entfernen' : 'Element löschen', isRef ? 'Entfernen' : 'Löschen'))) return;
 
         content.board.items = content.board.items.filter((i) => i.id !== itemId);
         scheduleBoardSave(targetFolderId);
-        if (isInv && !isRef) {
+        if ((isInv || isRec) && !isRef) {
           await removeInventoryRefsAcrossProjects(new Set([itemId]));
         }
         if (!isRef && item.driveFileId && state.mode === 'drive') {
@@ -2280,9 +2283,11 @@
         const grid = document.getElementById('invPickerGrid');
         const folderFilter = document.getElementById('invPickerFolderSelect').value;
         const q = document.getElementById('invPickerSearchInput').value.trim().toLowerCase();
+        const isRec = state.inventoryPickerScope === 'recipes';
+        const sourceFolders = isRec ? getRecipesFolders() : getInventoryFolders();
         const invFolders = folderFilter === '__all__'
-          ? getInventoryFolders()
-          : getInventoryFolders().filter((f) => f.id === folderFilter);
+          ? sourceFolders
+          : sourceFolders.filter((f) => f.id === folderFilter);
 
         const entries = [];
         for (const f of invFolders) {
@@ -2297,7 +2302,7 @@
         }
 
         if (entries.length === 0) {
-          grid.innerHTML = '<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Keine passenden Inventar-Elemente gefunden.</div>';
+          grid.innerHTML = `<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Keine passenden ${isRec ? 'Rezepte' : 'Inventar-Elemente'} gefunden.</div>`;
         } else {
           grid.innerHTML = entries.map(({ item, folderId, folderName }) => {
             const key = `${folderId}::${item.id}`;
@@ -2314,7 +2319,7 @@
                 </div>
                 <div style="padding:8px; font-size:0.78rem;">
                   <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.title || 'Ohne Titel')}</div>
-                  <div style="color:var(--text-muted); font-size:0.7rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📦 ${escapeHtml(folderName)}${item.location ? ' · 📍 ' + escapeHtml(item.location) : ''}</div>
+                  <div style="color:var(--text-muted); font-size:0.7rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${isRec ? '🍳' : '📦'} ${escapeHtml(folderName === '_Inventory' ? 'Inventar' : (folderName === '_Recipes' ? 'Rezepte' : folderName))}${item.location ? ' · 📍 ' + escapeHtml(item.location) : ''}</div>
                 </div>
               </div>
             `;
@@ -2345,21 +2350,25 @@
         document.getElementById('invPickerConfirmBtn').disabled = count === 0;
       }
 
-      async function openInventoryPickerModal(targetFolderId) {
-        if (!state.inventoryRootId) {
-          await uiAlert('Inventar-Ordner noch nicht geladen.');
+      async function openInventoryPickerModal(targetFolderId, scope = 'inventory') {
+        const isRec = scope === 'recipes';
+        if (isRec ? !state.recipesRootId : !state.inventoryRootId) {
+          await uiAlert(isRec ? 'Rezepte-Ordner noch nicht geladen.' : 'Inventar-Ordner noch nicht geladen.');
           return;
         }
+        state.inventoryPickerScope = scope;
         state.inventoryPickerFolderId = targetFolderId;
         state.inventoryPickerSelected = new Set();
-        const invFolders = getInventoryFolders();
-        showSyncStatus('Lade Inventar…', true);
+        const titleEl = document.getElementById('inventoryPickerTitle');
+        if (titleEl) titleEl.textContent = isRec ? '🍳 Aus Rezepten einbinden' : '📦 Aus Inventar einbinden';
+        const invFolders = isRec ? getRecipesFolders() : getInventoryFolders();
+        showSyncStatus(isRec ? 'Lade Rezepte…' : 'Lade Inventar…', true);
         await ensureFoldersLoaded(invFolders.map((f) => f.id));
         showSyncStatus('', false);
 
         const sel = document.getElementById('invPickerFolderSelect');
-        sel.innerHTML = `<option value="__all__">Alle Inventar-Ordner</option>` +
-          invFolders.map((f) => `<option value="${escapeHtml(f.id)}">📦 ${escapeHtml(f.name === '_Inventory' ? 'Hauptordner' : f.name)}</option>`).join('');
+        sel.innerHTML = `<option value="__all__">${isRec ? 'Alle Rezept-Ordner' : 'Alle Inventar-Ordner'}</option>` +
+          invFolders.map((f) => `<option value="${escapeHtml(f.id)}">${isRec ? '🍳' : '📦'} ${escapeHtml((f.name === '_Inventory' || f.name === '_Recipes') ? 'Hauptordner' : f.name)}</option>`).join('');
         document.getElementById('invPickerSearchInput').value = '';
         renderInventoryPickerGrid();
         openModal('inventoryPickerModal');
@@ -2522,9 +2531,9 @@
           }
         }
 
-        // Falls ein Inventory-Element verschoben wurde, bestehende Projekt-Verknüpfungen aktualisieren
-        if (!createRefInSource && isInventoryFolder(sourceFolderId)) {
-          const projIds = state.folders.filter((f) => !isInventoryFolder(f.id)).map((f) => f.id);
+        // Falls ein Inventar- oder Rezept-Element verschoben wurde, bestehende Projekt-Verknüpfungen aktualisieren
+        if (!createRefInSource && (isInventoryFolder(sourceFolderId) || isRecipesFolder(sourceFolderId))) {
+          const projIds = state.folders.filter((f) => !isInventoryFolder(f.id) && !isRecipesFolder(f.id)).map((f) => f.id);
           await ensureFoldersLoaded(projIds);
           for (const pId of projIds) {
             const pFc = state.folderContents[pId];
@@ -2679,7 +2688,7 @@
 
       async function removeInventoryRefsAcrossProjects(deletedIds) {
         if (!deletedIds || deletedIds.size === 0) return;
-        const projIds = state.folders.filter((f) => !isInventoryFolder(f.id)).map((f) => f.id);
+        const projIds = state.folders.filter((f) => !isInventoryFolder(f.id) && !isRecipesFolder(f.id)).map((f) => f.id);
         for (const pId of projIds) {
           if (!state.folderContents[pId] && state.mode === 'drive') {
             try { await loadFolderContent(pId); } catch (e) { continue; }
@@ -2706,14 +2715,15 @@
         const total = targets.length + docTargets.length;
         if (total === 0) return;
         const isInv = isInventoryFolder(folderId);
-        const confirmMsg = isInv
-          ? `${total} ausgewählte(s) Element(e) wirklich aus dem Inventar löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.`
+        const isRec = isRecipesFolder(folderId);
+        const confirmMsg = (isInv || isRec)
+          ? `${total} ausgewählte(s) Element(e) wirklich aus ${isRec ? 'den Rezepten' : 'dem Inventar'} löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.`
           : `${total} ausgewählte(s) Element(e) wirklich entfernen/löschen?`;
         if (!(await uiConfirm(confirmMsg, 'Mehrfachauswahl löschen', 'Löschen'))) return;
         if (targets.length > 0) {
           fc.board.items = (fc.board.items || []).filter((it) => !state.selectedGalleryIds.has(it.id));
           scheduleBoardSave(folderId);
-          if (isInv) {
+          if (isInv || isRec) {
             const deletedOrigIds = new Set(targets.filter((it) => it.type !== 'ref').map((it) => it.id));
             await removeInventoryRefsAcrossProjects(deletedOrigIds);
           }
