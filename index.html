@@ -9,7 +9,7 @@
   <title>Moodboard &amp; Projekt-Planer — Google Drive</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8F7F4'/%3E%3Crect x='8' y='8' width='22' height='28' rx='5' fill='%231C4430'/%3E%3Crect x='34' y='8' width='22' height='18' rx='5' fill='%23C59B6D'/%3E%3Crect x='8' y='40' width='22' height='16' rx='5' fill='%239CAF9E'/%3E%3Crect x='34' y='30' width='22' height='26' rx='5' fill='%23262927'/%3E%3Ccircle cx='45' cy='43' r='5' fill='%23F8F7F4'/%3E%3C/svg%3E" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.0.76" />
+  <link rel="stylesheet" href="css/styles.css?v=1.0.77" />
 </head>
 </head>
 <body>
@@ -35,11 +35,17 @@
         </div>
         <div id="folderTree"></div>
 
-        <div id="sidebarInventoryRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Ordner hier ablegen, um ihn auf die oberste Inventory-Ebene zu verschieben">
-          <span>📦 Inventory</span>
-          <button id="newInventoryFolderBtn" class="btn-icon" type="button" title="Neuen Inventory-Ordner anlegen">＋</button>
+        <div id="sidebarInventoryRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Ordner hier ablegen, um ihn auf die oberste Inventar-Ebene zu verschieben">
+          <span>📦 Inventar</span>
+          <button id="newInventoryFolderBtn" class="btn-icon" type="button" title="Neuen Inventar-Ordner anlegen">＋</button>
         </div>
         <div id="inventoryTree"></div>
+
+        <div id="sidebarRecipesRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Ordner hier ablegen, um ihn auf die oberste Rezepte-Ebene zu verschieben">
+          <span>🍳 Rezepte</span>
+          <button id="newRecipesFolderBtn" class="btn-icon" type="button" title="Neuen Rezepte-Ordner anlegen">＋</button>
+        </div>
+        <div id="recipesTree"></div>
 
         <div class="sidebar-section-label" style="margin-top:12px;">Ansichten</div>
         <button class="nav-item" data-quick="all" type="button">
@@ -186,7 +192,7 @@
       </div>
 
       <div id="itemRefInfoBanner" class="hidden" style="background:var(--card-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:8px 10px; font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px;">
-        🔗 <strong>Verknüpftes Inventory-Element:</strong> Titel, Bild, Link, Tags &amp; Lagerort werden zentral im Inventory gespeichert. Einkaufsstatus &amp; Menge gelten nur für dieses Projekt.
+        🔗 <strong>Verknüpftes Inventar-Element:</strong> Titel, Bild, Link, Tags &amp; Lagerort werden zentral im Inventar gespeichert. Einkaufsstatus &amp; Menge gelten nur für dieses Projekt.
       </div>
 
       <div class="form-group">
@@ -406,7 +412,7 @@
   <div id="inventoryPickerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="inventoryPickerTitle">
     <div class="modal-card" style="max-width:860px;">
       <div class="modal-header">
-        <h2 id="inventoryPickerTitle" class="modal-title">📦 Aus Inventory einbinden</h2>
+        <h2 id="inventoryPickerTitle" class="modal-title">📦 Aus Inventar einbinden</h2>
         <button class="btn-icon" data-close-modal="inventoryPickerModal" type="button">✕</button>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
@@ -430,14 +436,14 @@
   <div id="moveToInventoryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="moveToInventoryTitle">
     <div class="modal-card" style="max-width:460px;">
       <div class="modal-header">
-        <h2 id="moveToInventoryTitle" class="modal-title">📦 Ins Inventory verschieben</h2>
+        <h2 id="moveToInventoryTitle" class="modal-title">📦 Ins Inventar verschieben</h2>
         <button class="btn-icon" data-close-modal="moveToInventoryModal" type="button">✕</button>
       </div>
       <p style="font-size:0.84rem; color:var(--text-secondary); margin-top:0;">
-        Das Element wird in den gewählten Inventory-Ordner verschoben und bleibt in diesem Projekt automatisch als Verknüpfung erhalten.
+        Das Element wird in den gewählten Inventar-Ordner verschoben und bleibt in diesem Projekt automatisch als Verknüpfung erhalten.
       </p>
       <div class="form-group">
-        <label class="form-label" for="moveToInvFolderSelect">Zielordner im Inventory</label>
+        <label class="form-label" for="moveToInvFolderSelect">Zielordner im Inventar</label>
         <select id="moveToInvFolderSelect" class="form-control"></select>
       </div>
       <div class="modal-footer">
@@ -755,7 +761,7 @@
         <button class="btn-icon" data-close-modal="placeholderPickModal" type="button">✕</button>
       </div>
       <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-        <button id="phPickFromInvBtn" class="btn btn-oak btn-sm" type="button">📦 Aus Inventory wählen</button>
+        <button id="phPickFromInvBtn" class="btn btn-oak btn-sm" type="button">📦 Aus Inventar wählen</button>
         <button id="phUploadNewBtn" class="btn btn-sm" type="button">＋ Neues Bild hochladen</button>
       </div>
       <div id="placeholderPickGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:10px; max-height:50vh; overflow-y:auto; padding:2px;"></div>
@@ -849,9 +855,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.0.76"></script>
-  <script defer src="js/views.js?v=1.0.76"></script>
-  <script defer src="js/canvas-home.js?v=1.0.76"></script>
-  <script defer src="js/ai-pdf.js?v=1.0.76"></script>
+  <script defer src="js/core.js?v=1.0.77"></script>
+  <script defer src="js/views.js?v=1.0.77"></script>
+  <script defer src="js/canvas-home.js?v=1.0.77"></script>
+  <script defer src="js/ai-pdf.js?v=1.0.77"></script>
 </body>
 </html>

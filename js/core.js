@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.0.76';
+      const APP_VERSION = 'v1.0.77';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -71,6 +71,7 @@
         folderOrder: {},
         folderOrderFileId: null,
         inventoryRootId: null,
+        recipesRootId: null,
         activeTagFilters: new Set(),
         activeLocationFilters: new Set(),
         editingItemTags: new Set(),
@@ -615,7 +616,9 @@
 
       function getFolderIcon(folderId) {
         if (state.folderIcons && state.folderIcons[folderId]) return state.folderIcons[folderId];
-        return isInventoryFolder(folderId) ? '📦' : '📁';
+        if (isInventoryFolder(folderId)) return '📦';
+        if (isRecipesFolder(folderId)) return '🍳';
+        return '📁';
       }
 
       async function saveGlobalLocations() {
@@ -682,6 +685,19 @@
       function getInventoryFolders() {
         if (!state.inventoryRootId) return [];
         return state.folders.filter((f) => isInventoryFolder(f.id));
+      }
+
+      function isRecipesFolder(folderId) {
+        if (!folderId || !state.recipesRootId) return false;
+        let currId = folderId;
+        const visited = new Set();
+        while (currId && !visited.has(currId)) {
+          if (currId === state.recipesRootId) return true;
+          visited.add(currId);
+          const f = state.folders.find((x) => x.id === currId);
+          currId = f && f.parents ? f.parents[0] : null;
+        }
+        return false;
       }
 
       function resolveBoardItem(item, sourceFolderId = null) {
@@ -839,6 +855,13 @@
           }
           state.inventoryRootId = invFolder.id;
 
+          let recFolder = state.folders.find((f) => f.name === '_Recipes' && (f.parents || []).includes(state.rootFolderId));
+          if (!recFolder) {
+            recFolder = await DriveAdapter.createFolder(state.rootFolderId, '_Recipes');
+            state.folders.push(recFolder);
+          }
+          state.recipesRootId = recFolder.id;
+
           const savedFolderId = localStorage.getItem(LS_KEYS.lastFolderId);
           const savedView = localStorage.getItem(LS_KEYS.lastView);
           const savedQuick = localStorage.getItem(LS_KEYS.lastQuickView) || null;
@@ -893,10 +916,19 @@
         if (!invFolder) {
           invFolder = { id: 'demo-inventory', name: '_Inventory', parents: [state.rootFolderId] };
           state.folders.push(invFolder);
-          demo.boards[invFolder.id] = createDefaultBoard('Inventory');
+          demo.boards[invFolder.id] = createDefaultBoard('Inventar');
           DemoAdapter.save(demo);
         }
         state.inventoryRootId = invFolder.id;
+
+        let recFolder = state.folders.find((f) => f.name === '_Recipes' && (f.parents || []).includes(state.rootFolderId));
+        if (!recFolder) {
+          recFolder = { id: 'demo-recipes', name: '_Recipes', parents: [state.rootFolderId] };
+          state.folders.push(recFolder);
+          demo.boards[recFolder.id] = createDefaultBoard('Rezepte');
+          DemoAdapter.save(demo);
+        }
+        state.recipesRootId = recFolder.id;
         state.expandedFolders.add(demo.rootFolderId);
 
         const savedFolderId = localStorage.getItem(LS_KEYS.lastFolderId);

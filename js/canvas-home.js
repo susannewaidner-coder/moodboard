@@ -319,7 +319,7 @@
                 <div id="canvasAddMenuPopover" class="canvas-options-popover hidden" style="min-width:190px; padding:6px;">
                   <button id="canvasAddImageBtn" class="tree-menu-item" type="button">🖼️ Bild hochladen</button>
                   <button id="canvasAddBookmarkBtn" class="tree-menu-item" type="button">🔗 Web-Bookmark</button>
-                  <button id="canvasAddFromInvBtn" class="tree-menu-item" type="button">📦 Aus Inventory</button>
+                  <button id="canvasAddFromInvBtn" class="tree-menu-item" type="button">📦 Aus Inventar</button>
                   <button id="canvasAddPlaceholderBtn" class="tree-menu-item" type="button">⬜ Platzhalter</button>
                   <button id="canvasAddTextBtn" class="tree-menu-item" type="button">🔤 Text / Badge</button>
                   <button id="canvasAddPaletteBtn" class="tree-menu-item" type="button">🎨 Farbpalette</button>
@@ -475,7 +475,7 @@
                 <button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button>
                 <button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>
                 ${firstSel && firstSel.kind === 'item' ? '<button class="btn btn-sm" id="selResetBtn" type="button" title="Form, Rand, Schatten, Ausschnitt &amp; Format zurücksetzen">↺</button>' : ''}
-                ${!isInventoryFolder(folderId) && selectedList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventory verschieben &amp; verknüpfen">📦 Ins Inventory</button>' : ''}
+                ${!isInventoryFolder(folderId) && selectedList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventar verschieben &amp; verknüpfen">📦 Ins Inventar</button>' : ''}
                 <button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>
               </span>
             ` : `<span style="color:var(--text-muted);">Klicke auf ein Element auf dem Board, um Form, Rand, Ausschnitt oder Ebene anzupassen…</span>`}
@@ -491,7 +491,7 @@
                     <p>Nutze oben <strong>＋ Hinzufügen</strong>, mache mit <strong>↩️</strong> den letzten Schritt rückgängig oder hole ausgeblendete Projekt-Elemente wieder aufs Board:</p>
                     <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
                       ${hiddenItems.length > 0 ? `<button id="emptyCanvasRestoreAllBtn" class="btn btn-oak btn-sm" type="button">👁️ Alle ${hiddenItems.length} Projekt-Elemente einblenden</button>` : ''}
-                      <button id="emptyCanvasInvBtn" class="btn btn-sm" type="button">📦 Aus Inventory</button>
+                      <button id="emptyCanvasInvBtn" class="btn btn-sm" type="button">📦 Aus Inventar</button>
                       <button id="emptyCanvasImgBtn" class="btn btn-sm" type="button">＋ Bild</button>
                     </div>
                   </div>
@@ -2986,7 +2986,7 @@ Antworte ausschließlich als JSON.`;
             return res.kind === 'image' && res.imageSrc;
           });
           if (items.length === 0) {
-            grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--text-secondary);">Noch keine Bilder in diesem Projektordner. Wähle „Aus Inventory wählen“ oder lade ein neues Bild hoch.</div>';
+            grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--text-secondary);">Noch keine Bilder in diesem Projektordner. Wähle „Aus Inventar wählen“ oder lade ein neues Bild hoch.</div>';
             return;
           }
           grid.innerHTML = items.map((it) => {
@@ -3010,7 +3010,7 @@ Antworte ausschließlich als JSON.`;
         function renderInventoryImages() {
           const invItems = (state.inventory || []).filter((inv) => inv.imageSrc || inv.driveFileId);
           if (invItems.length === 0) {
-            grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--text-secondary);">Keine Bilder im Inventory vorhanden.</div>';
+            grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--text-secondary);">Keine Bilder im Inventar vorhanden.</div>';
             return;
           }
           grid.innerHTML = invItems.map((inv) => {
@@ -3018,7 +3018,7 @@ Antworte ausschließlich als JSON.`;
             return `
               <button type="button" class="btn" data-ph-inv-id="${escapeHtml(inv.id)}" style="display:flex; flex-direction:column; align-items:stretch; padding:6px; gap:6px; text-align:left;">
                 <img src="${escapeHtml(src)}" alt="" style="width:100%; height:96px; object-fit:cover; border-radius:6px;" />
-                <span style="font-size:0.76rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(inv.title || 'Inventory-Bild')}</span>
+                <span style="font-size:0.76rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(inv.title || 'Inventar-Bild')}</span>
               </button>
             `;
           }).join('');
@@ -3045,10 +3045,10 @@ Antworte ausschließlich als JSON.`;
 
         if (invBtn) {
           let showingInv = false;
-          invBtn.textContent = '📦 Aus Inventory wählen';
+          invBtn.textContent = '📦 Aus Inventar wählen';
           invBtn.onclick = () => {
             showingInv = !showingInv;
-            invBtn.textContent = showingInv ? '🖼️ Projekt-Bilder zeigen' : '📦 Aus Inventory wählen';
+            invBtn.textContent = showingInv ? '🖼️ Projekt-Bilder zeigen' : '📦 Aus Inventar wählen';
             if (showingInv) renderInventoryImages();
             else renderProjectImages();
           };

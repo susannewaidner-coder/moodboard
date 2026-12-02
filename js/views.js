@@ -6,17 +6,20 @@
       function renderSidebar() {
         const treeEl = document.getElementById('folderTree');
         const invTreeEl = document.getElementById('inventoryTree');
+        const recTreeEl = document.getElementById('recipesTree');
         document.querySelectorAll('.nav-item[data-quick]').forEach((btn) => {
           btn.classList.toggle('active', state.quickView === btn.getAttribute('data-quick'));
         });
 
         const tabsEl = document.getElementById('viewTabs');
         const isInvActive = state.activeFolderId && isInventoryFolder(state.activeFolderId);
-        if (tabsEl) tabsEl.style.display = (state.mode === 'unauthenticated' || state.quickView || isInvActive) ? 'none' : 'flex';
+        const isRecActive = state.activeFolderId && isRecipesFolder(state.activeFolderId);
+        if (tabsEl) tabsEl.style.display = (state.mode === 'unauthenticated' || state.quickView || isInvActive || isRecActive) ? 'none' : 'flex';
 
         if (state.mode === 'unauthenticated') {
           treeEl.innerHTML = '<div style="padding:8px 10px; font-size:0.82rem; color:var(--text-muted);">Verbinde Google Drive oder starte den Demo-Modus.</div>';
           if (invTreeEl) invTreeEl.innerHTML = '';
+          if (recTreeEl) recTreeEl.innerHTML = '';
           return;
         }
 
@@ -32,9 +35,12 @@
           });
         }
 
-        function buildLevel(parentId, excludeId = null, icon = '📁') {
+        const isProtectedRoot = (id) => id === state.inventoryRootId || id === state.recipesRootId;
+
+        function buildLevel(parentId, excludeIds = null, icon = '📁') {
+          const exSet = excludeIds instanceof Set ? excludeIds : (excludeIds ? new Set([excludeIds]) : new Set());
           const children = sortFolderChildren(
-            state.folders.filter((f) => (f.parents || []).includes(parentId) && f.id !== excludeId),
+            state.folders.filter((f) => (f.parents || []).includes(parentId) && !exSet.has(f.id)),
             parentId
           );
           if (children.length === 0) return '';
@@ -44,7 +50,7 @@
             const isActive = !state.quickView && state.activeFolderId === folder.id;
             return `
               <div class="tree-node" data-folder-id="${folder.id}">
-                <div class="tree-row ${isActive ? 'active' : ''}" ${folder.id !== state.inventoryRootId ? `draggable="true" data-drag-folder="${folder.id}"` : ''} data-drop-folder="${folder.id}">
+                <div class="tree-row ${isActive ? 'active' : ''}" ${!isProtectedRoot(folder.id) ? `draggable="true" data-drag-folder="${folder.id}"` : ''} data-drop-folder="${folder.id}">
                   <button class="tree-toggle ${hasSub ? '' : 'empty'}" data-toggle-folder="${folder.id}" type="button" title="${hasSub ? (isExpanded ? 'Zuklappen' : 'Ausklappen') : ''}">${hasSub ? (isExpanded ? '▼' : '▶') : ''}</button>
                   <span class="tree-label" data-select-folder="${folder.id}" title="${escapeHtml(folder.name)}">${getFolderIcon(folder.id)} ${escapeHtml(folder.name)}</span>
                   <span class="tree-actions">
@@ -57,12 +63,18 @@
           }).join('');
         }
 
-        const html = buildLevel(state.rootFolderId, state.inventoryRootId, '📁');
+        const rootExcludes = new Set([state.inventoryRootId, state.recipesRootId].filter(Boolean));
+        const html = buildLevel(state.rootFolderId, rootExcludes, '📁');
         treeEl.innerHTML = html || '<div style="padding:8px 10px; font-size:0.82rem; color:var(--text-muted);">Noch keine Projekte. Klicke oben auf ＋.</div>';
 
         if (invTreeEl) {
           const invHtml = state.inventoryRootId ? buildLevel(state.inventoryRootId, null, '📦') : '';
-          invTreeEl.innerHTML = invHtml || '<div style="padding:6px 10px; font-size:0.8rem; color:var(--text-muted);">Noch keine Inventory-Ordner. Klicke auf ＋.</div>';
+          invTreeEl.innerHTML = invHtml || '<div style="padding:6px 10px; font-size:0.8rem; color:var(--text-muted);">Noch keine Inventar-Ordner. Klicke auf ＋.</div>';
+        }
+
+        if (recTreeEl) {
+          const recHtml = state.recipesRootId ? buildLevel(state.recipesRootId, null, '🍳') : '';
+          recTreeEl.innerHTML = recHtml || '<div style="padding:6px 10px; font-size:0.8rem; color:var(--text-muted);">Noch keine Rezept-Ordner. Klicke auf ＋.</div>';
         }
 
         const treesScope = document.querySelector('.sidebar-scroll') || treeEl;
@@ -92,7 +104,7 @@
         };
 
         const canDropIntoParent = (dragId, targetParentId) => {
-          if (!dragId || !targetParentId || dragId === targetParentId || dragId === state.inventoryRootId) return false;
+          if (!dragId || !targetParentId || dragId === targetParentId || dragId === state.inventoryRootId || dragId === state.recipesRootId) return false;
           const folder = state.folders.find((f) => f.id === dragId);
           if (!folder) return false;
           const oldParent = (folder.parents || [])[0] || state.rootFolderId;
@@ -102,7 +114,7 @@
         };
 
         const canDropRelative = (dragId, targetFolderId) => {
-          if (!dragId || !targetFolderId || dragId === targetFolderId || dragId === state.inventoryRootId || targetFolderId === state.inventoryRootId) return false;
+          if (!dragId || !targetFolderId || dragId === targetFolderId || dragId === state.inventoryRootId || dragId === state.recipesRootId || targetFolderId === state.inventoryRootId || targetFolderId === state.recipesRootId) return false;
           const targetFolder = state.folders.find((f) => f.id === targetFolderId);
           if (!targetFolder) return false;
           const targetParentId = (targetFolder.parents || [])[0] || state.rootFolderId;
@@ -214,6 +226,7 @@
 
         bindRootDropZone(document.getElementById('sidebarProjectsRootDrop'), () => state.rootFolderId);
         bindRootDropZone(document.getElementById('sidebarInventoryRootDrop'), () => state.inventoryRootId);
+        bindRootDropZone(document.getElementById('sidebarRecipesRootDrop'), () => state.recipesRootId);
 
         function closeFolderMenu() {
           const old = document.getElementById('treeMenuPopover');
@@ -238,7 +251,7 @@
             menu.className = 'tree-menu-popover';
             menu.style.top = `${Math.min(window.innerHeight - 100, rect.bottom + 4)}px`;
             menu.style.left = `${Math.min(window.innerWidth - 185, rect.left)}px`;
-            const isInvRoot = fId === state.inventoryRootId;
+            const isInvRoot = fId === state.inventoryRootId || fId === state.recipesRootId;
             menu.innerHTML = `
               <button class="tree-menu-item" data-menu-action="sub" type="button">＋ Unterordner anlegen</button>
               ${!isInvRoot ? '<button class="tree-menu-item" data-menu-action="icon" type="button">🎨 Icon wählen</button>' : ''}
@@ -486,7 +499,7 @@
           const children = state.folders.filter((f) => (f.parents || []).includes(parentId) && !excludeSubtreeIds.has(f.id));
           for (const ch of children) {
             const icon = getFolderIcon(ch.id);
-            const labelName = ch.name === '_Inventory' ? 'Inventory' : ch.name;
+            const labelName = ch.name === '_Inventory' ? 'Inventar' : (ch.name === '_Recipes' ? 'Rezepte' : ch.name);
             if (!excludeSelfIds.has(ch.id)) {
               opts.push({ value: ch.id, label: `${prefix}${icon} ${labelName}` });
             }
@@ -499,7 +512,7 @@
 
       async function moveFolderToParent(folderId, newParentId, skipRender = false) {
         const folder = state.folders.find((f) => f.id === folderId);
-        if (!folder || !newParentId || folderId === state.inventoryRootId) return;
+        if (!folder || !newParentId || folderId === state.inventoryRootId || folderId === state.recipesRootId) return;
         const oldParentId = (folder.parents || [])[0] || state.rootFolderId;
         if (oldParentId === newParentId) return;
         const subtree = new Set(getSubtreeFolderIds(folderId));
@@ -541,7 +554,7 @@
         const prevOrder = Array.isArray(state.folderOrder[targetParentId]) ? state.folderOrder[targetParentId] : [];
         const idxMap = new Map(prevOrder.map((id, i) => [id, i]));
         const siblings = state.folders
-          .filter((f) => (f.parents || []).includes(targetParentId) && f.id !== state.inventoryRootId)
+          .filter((f) => (f.parents || []).includes(targetParentId) && f.id !== state.inventoryRootId && f.id !== state.recipesRootId)
           .slice()
           .sort((a, b) => {
             const ia = idxMap.has(a.id) ? idxMap.get(a.id) : Infinity;
@@ -561,7 +574,7 @@
 
       function promptMoveFolder(folderId) {
         const folder = state.folders.find((f) => f.id === folderId);
-        if (!folder || folderId === state.inventoryRootId) return;
+        if (!folder || folderId === state.inventoryRootId || folderId === state.recipesRootId) return;
         const subtree = new Set(getSubtreeFolderIds(folderId));
         const options = buildFolderOptionList(subtree, true);
         if (options.length === 0) {
@@ -579,7 +592,7 @@
 
       async function promptDeleteFolder(folderId) {
         const folder = state.folders.find((f) => f.id === folderId);
-        if (!folder || folderId === state.inventoryRootId) return;
+        if (!folder || folderId === state.inventoryRootId || folderId === state.recipesRootId) return;
         if (!(await uiConfirm(`Ordner „${folder.name}“ inkl. aller Unterordner und Inhalte wirklich löschen?`, 'Ordner löschen', 'Löschen'))) return;
         const subtree = new Set(getSubtreeFolderIds(folderId));
         if (state.mode === 'demo') {
@@ -694,12 +707,13 @@
 
         const folder = state.folders.find((f) => f.id === state.activeFolderId);
         const isInvFolder = isInventoryFolder(state.activeFolderId);
-        const isProjectFolder = !isInvFolder && !!(folder && (folder.parents || []).includes(state.rootFolderId));
+        const isRecFolder = isRecipesFolder(state.activeFolderId);
+        const isProjectFolder = !isInvFolder && !isRecFolder && !!(folder && (folder.parents || []).includes(state.rootFolderId));
 
-        if (tabsEl) tabsEl.style.display = (state.mode === 'unauthenticated' || state.quickView || isInvFolder) ? 'none' : 'flex';
+        if (tabsEl) tabsEl.style.display = (state.mode === 'unauthenticated' || state.quickView || isInvFolder || isRecFolder) ? 'none' : 'flex';
 
         if (state.activeView === 'planning') state.activeView = 'budget';
-        if (isInvFolder) {
+        if (isInvFolder || isRecFolder) {
           state.activeView = 'gallery';
         } else if (!isProjectFolder && (state.activeView === 'home' || state.activeView === 'todos' || state.activeView === 'budget')) {
           state.activeView = 'gallery';
@@ -873,7 +887,7 @@
                 <option value="price_desc" ${state.gallerySort === 'price_desc' ? 'selected' : ''}>Preis (absteigend)</option>
               </select>
 
-              ${!isInvFolder ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventory hier einbinden">📦 Aus Inventory</button>' : ''}
+              ${!isInvFolder ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button>' : ''}
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
               <button id="manageTagsBtn" class="btn btn-sm" type="button" title="Tag-Liste verwalten">⚙️ Tags</button>
               <button id="manageLocationsBtn" class="btn btn-sm" type="button" title="Lagerorte verwalten">📍 Lagerorte</button>
@@ -900,7 +914,7 @@
                 <button id="bulkClearBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>Aufheben</button>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${!isInvFolder ? `<button id="bulkMoveToInvBtn" class="btn btn-oak btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📦 Ins Inventory</button>` : ''}
+                ${!isInvFolder ? `<button id="bulkMoveToInvBtn" class="btn btn-oak btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📦 Ins Inventar</button>` : ''}
                 <button id="bulkMoveFolderBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📁 Verschieben</button>
                 <button id="bulkSetLocBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📍 Lagerort</button>
                 <button id="bulkToggleCanvasBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🎨 Moodboard an/aus</button>
@@ -1085,7 +1099,7 @@
                     : `<div class="doc-icon-box"><span>🔗</span><span class="doc-icon-label">Web-Link</span></div>`)
               }
               <span class="item-type-badge">${badge}</span>
-              ${item.isRef ? '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventory">🔗 Inventory</span>' : ''}
+              ${item.isRef ? '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventar">🔗 Inventar</span>' : ''}
               <span class="price-badge status-${shopStatus}">${badgeText}</span>
             </div>
             <div class="item-body">
@@ -1353,7 +1367,7 @@
               <button class="tree-menu-item" data-im-action="canvas" type="button">
                 ${item.canvasHidden ? '🎨 Auf Moodboard zeigen' : '🎨 Vom Moodboard ausblenden'}
               </button>
-              ${canMoveToInv ? '<button class="tree-menu-item" data-im-action="move-inv" type="button">📦 Ins Inventory verschieben</button>' : ''}
+              ${canMoveToInv ? '<button class="tree-menu-item" data-im-action="move-inv" type="button">📦 Ins Inventar verschieben</button>' : ''}
               <button class="tree-menu-item" data-im-action="delete" type="button" style="color:var(--danger);">
                 ${delLabel}
               </button>
@@ -1418,9 +1432,9 @@
         const isRef = item.type === 'ref';
         const isInv = isInventoryFolder(targetFolderId);
         const msg = isRef
-          ? 'Verknüpfung aus diesem Projekt entfernen? (Das Original im Inventory bleibt erhalten.)'
+          ? 'Verknüpfung aus diesem Projekt entfernen? (Das Original im Inventar bleibt erhalten.)'
           : (isInv
-            ? 'Dieses Original-Element wirklich aus dem Inventory löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.'
+            ? 'Dieses Original-Element wirklich aus dem Inventar löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.'
             : 'Dieses Element wirklich entfernen?');
         if (!(await uiConfirm(msg, isRef ? 'Verknüpfung entfernen' : 'Element löschen', isRef ? 'Entfernen' : 'Löschen'))) return;
 
@@ -1724,6 +1738,14 @@
           return;
         }
         promptCreateFolder(state.inventoryRootId);
+      });
+
+      document.getElementById('newRecipesFolderBtn').addEventListener('click', () => {
+        if (state.mode === 'unauthenticated' || !state.recipesRootId) {
+          uiAlert('Bitte verbinde dich zuerst mit Google Drive oder starte den Demo-Modus.');
+          return;
+        }
+        promptCreateFolder(state.recipesRootId);
       });
 
       document.getElementById('addImageBtn').addEventListener('click', () => {
@@ -2275,7 +2297,7 @@
         }
 
         if (entries.length === 0) {
-          grid.innerHTML = '<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Keine passenden Inventory-Elemente gefunden.</div>';
+          grid.innerHTML = '<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Keine passenden Inventar-Elemente gefunden.</div>';
         } else {
           grid.innerHTML = entries.map(({ item, folderId, folderName }) => {
             const key = `${folderId}::${item.id}`;
@@ -2325,18 +2347,18 @@
 
       async function openInventoryPickerModal(targetFolderId) {
         if (!state.inventoryRootId) {
-          await uiAlert('Inventory-Ordner noch nicht geladen.');
+          await uiAlert('Inventar-Ordner noch nicht geladen.');
           return;
         }
         state.inventoryPickerFolderId = targetFolderId;
         state.inventoryPickerSelected = new Set();
         const invFolders = getInventoryFolders();
-        showSyncStatus('Lade Inventory…', true);
+        showSyncStatus('Lade Inventar…', true);
         await ensureFoldersLoaded(invFolders.map((f) => f.id));
         showSyncStatus('', false);
 
         const sel = document.getElementById('invPickerFolderSelect');
-        sel.innerHTML = `<option value="__all__">Alle Inventory-Ordner</option>` +
+        sel.innerHTML = `<option value="__all__">Alle Inventar-Ordner</option>` +
           invFolders.map((f) => `<option value="${escapeHtml(f.id)}">📦 ${escapeHtml(f.name === '_Inventory' ? 'Hauptordner' : f.name)}</option>`).join('');
         document.getElementById('invPickerSearchInput').value = '';
         renderInventoryPickerGrid();
@@ -2371,20 +2393,20 @@
         if (added > 0) scheduleBoardSave(targetId);
         closeModal('inventoryPickerModal');
         renderMainView();
-        showSyncStatus(`✅ ${added} Element(e) aus Inventory eingebunden`, true);
+        showSyncStatus(`✅ ${added} Element(e) aus Inventar eingebunden`, true);
         setTimeout(() => showSyncStatus('', false), 2600);
       });
 
       async function openMoveToInventoryModal(item, sourceFolderId) {
         const invFolders = getInventoryFolders();
         if (invFolders.length === 0) {
-          await uiAlert('Kein Inventory-Ordner vorhanden.');
+          await uiAlert('Kein Inventar-Ordner vorhanden.');
           return;
         }
         pendingMoveToInv = { item, sourceFolderId };
         const sel = document.getElementById('moveToInvFolderSelect');
         sel.innerHTML = invFolders.map((f) =>
-          `<option value="${escapeHtml(f.id)}">📦 ${escapeHtml(f.name === '_Inventory' ? 'Inventory (Hauptordner)' : f.name)}</option>`
+          `<option value="${escapeHtml(f.id)}">📦 ${escapeHtml(f.name === '_Inventory' ? 'Inventar (Hauptordner)' : f.name)}</option>`
         ).join('');
         openModal('moveToInventoryModal');
       }
@@ -2396,7 +2418,7 @@
         if (!targetInvId) return;
 
         closeModal('moveToInventoryModal');
-        showSyncStatus('Verschiebe Element ins Inventory…', true);
+        showSyncStatus('Verschiebe Element ins Inventar…', true);
         try {
           await ensureFoldersLoaded([targetInvId]);
           const sourceFc = state.folderContents[sourceFolderId];
@@ -2440,7 +2462,7 @@
             scheduleBoardSave(sourceFolderId);
           }
           renderMainView();
-          showSyncStatus('✅ Ins Inventory verschoben & verknüpft', true);
+          showSyncStatus('✅ Ins Inventar verschoben & verknüpft', true);
           setTimeout(() => showSyncStatus('', false), 2600);
         } catch (err) {
           await uiAlert('Fehler beim Verschieben: ' + err.message, 'Fehler');
@@ -2529,11 +2551,11 @@
         const preTargets = sourceFcPre ? (sourceFcPre.board.items || []).filter((it) => idSet.has(it.id) && it.type !== 'ref') : [];
         const options = invFolders.map((f) => ({
           value: f.id,
-          label: `📦 ${f.name === '_Inventory' ? 'Inventory (Hauptordner)' : f.name}`
+          label: `📦 ${f.name === '_Inventory' ? 'Inventar (Hauptordner)' : f.name}`
         }));
         openFolderSelectModal({
-          title: `${preTargets.length || idSet.size} Element(e) ins Inventory verschieben`,
-          desc: 'Die ausgewählten Elemente werden ins Inventory verschoben und bleiben hier als Verknüpfung erhalten.',
+          title: `${preTargets.length || idSet.size} Element(e) ins Inventar verschieben`,
+          desc: 'Die ausgewählten Elemente werden ins Inventar verschoben und bleiben hier als Verknüpfung erhalten.',
           options,
           confirmText: 'Verschieben & verknüpfen',
           onConfirm: async (targetInvId) => {
@@ -2544,7 +2566,7 @@
               await uiAlert('Die ausgewählten Elemente sind bereits Verknüpfungen.');
               return;
             }
-            showSyncStatus(`Verschiebe ${targets.length} Element(e) ins Inventory…`, true);
+            showSyncStatus(`Verschiebe ${targets.length} Element(e) ins Inventar…`, true);
             try {
               for (const it of targets) {
                 await moveRawItemBetweenFolders(it, sourceFolderId, targetInvId, true);
@@ -2560,7 +2582,7 @@
               if (idSet === state.selectedCanvasIds) state.selectedCanvasIds.clear();
               state.gallerySelectMode = false;
               renderMainView();
-              showSyncStatus(`✅ ${targets.length} Element(e) ins Inventory verschoben`, true);
+              showSyncStatus(`✅ ${targets.length} Element(e) ins Inventar verschoben`, true);
               setTimeout(() => showSyncStatus('', false), 2600);
             } catch (err) {
               await uiAlert('Fehler beim Verschieben: ' + err.message, 'Fehler');
@@ -2685,7 +2707,7 @@
         if (total === 0) return;
         const isInv = isInventoryFolder(folderId);
         const confirmMsg = isInv
-          ? `${total} ausgewählte(s) Element(e) wirklich aus dem Inventory löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.`
+          ? `${total} ausgewählte(s) Element(e) wirklich aus dem Inventar löschen? Zugehörige Verknüpfungen in Projekten werden ebenfalls entfernt.`
           : `${total} ausgewählte(s) Element(e) wirklich entfernen/löschen?`;
         if (!(await uiConfirm(confirmMsg, 'Mehrfachauswahl löschen', 'Löschen'))) return;
         if (targets.length > 0) {
