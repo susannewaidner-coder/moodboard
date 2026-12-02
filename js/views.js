@@ -20,8 +20,23 @@
           return;
         }
 
+        function sortFolderChildren(list, parentId) {
+          const order = Array.isArray(state.folderOrder && state.folderOrder[parentId]) ? state.folderOrder[parentId] : null;
+          if (!order || order.length === 0) return list;
+          const idxMap = new Map(order.map((id, i) => [id, i]));
+          return list.slice().sort((a, b) => {
+            const ia = idxMap.has(a.id) ? idxMap.get(a.id) : Infinity;
+            const ib = idxMap.has(b.id) ? idxMap.get(b.id) : Infinity;
+            if (ia !== ib) return ia - ib;
+            return 0;
+          });
+        }
+
         function buildLevel(parentId, excludeId = null, icon = '📁') {
-          const children = state.folders.filter((f) => (f.parents || []).includes(parentId) && f.id !== excludeId);
+          const children = sortFolderChildren(
+            state.folders.filter((f) => (f.parents || []).includes(parentId) && f.id !== excludeId),
+            parentId
+          );
           if (children.length === 0) return '';
           return children.map((folder) => {
             const hasSub = state.folders.some((c) => (c.parents || []).includes(folder.id));
@@ -70,16 +85,27 @@
 
         let expandHoverTimer = null;
         const clearDropHighlights = () => {
-          document.querySelectorAll('.drop-target-folder').forEach((n) => n.classList.remove('drop-target-folder'));
+          document.querySelectorAll('.drop-target-folder, .drop-before-folder, .drop-after-folder').forEach((n) => {
+            n.classList.remove('drop-target-folder', 'drop-before-folder', 'drop-after-folder');
+          });
           if (expandHoverTimer) { clearTimeout(expandHoverTimer); expandHoverTimer = null; }
         };
 
-        const canDropFolder = (dragId, targetParentId) => {
+        const canDropIntoParent = (dragId, targetParentId) => {
           if (!dragId || !targetParentId || dragId === targetParentId || dragId === state.inventoryRootId) return false;
           const folder = state.folders.find((f) => f.id === dragId);
           if (!folder) return false;
           const oldParent = (folder.parents || [])[0] || state.rootFolderId;
           if (oldParent === targetParentId) return false;
+          const subtree = new Set(getSubtreeFolderIds(dragId));
+          return !subtree.has(targetParentId);
+        };
+
+        const canDropRelative = (dragId, targetFolderId) => {
+          if (!dragId || !targetFolderId || dragId === targetFolderId || dragId === state.inventoryRootId || targetFolderId === state.inventoryRootId) return false;
+          const targetFolder = state.folders.find((f) => f.id === targetFolderId);
+          if (!targetFolder) return false;
+          const targetParentId = (targetFolder.parents || [])[0] || state.rootFolderId;
           const subtree = new Set(getSubtreeFolderIds(dragId));
           return !subtree.has(targetParentId);
         };
@@ -101,19 +127,31 @@
           });
         });
 
-        const bindFolderDropZone = (el, getTargetParentId, autoExpand = false) => {
-          if (!el || el.dataset.dropBound) return;
-          el.dataset.dropBound = '1';
-          el.addEventListener('dragover', (e) => {
+        treesScope.querySelectorAll('[data-drop-folder]').forEach((row) => {
+          const targetId = row.getAttribute('data-drop-folder');
+          if (row.dataset.dropBound) return;
+          row.dataset.dropBound = '1';
+          row.addEventListener('dragover', (e) => {
             const dragId = state.draggingFolderId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
-            const targetId = getTargetParentId();
-            if (!canDropFolder(dragId, targetId)) return;
+            const rect = row.getBoundingClientRect();
+            const relY = e.clientY - rect.top;
+            let mode = 'inside';
+            if (relY < rect.height * 0.25) mode = 'before';
+            else if (relY > rect.height * 0.75) mode = 'after';
+
+            if (mode === 'inside') {
+              if (!canDropIntoParent(dragId, targetId)) return;
+            } else {
+              if (!canDropRelative(dragId, targetId)) return;
+            }
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-            if (!el.classList.contains('drop-target-folder')) {
+
+            const cls = mode === 'before' ? 'drop-before-folder' : (mode === 'after' ? 'drop-after-folder' : 'drop-target-folder');
+            if (!row.classList.contains(cls)) {
               clearDropHighlights();
-              el.classList.add('drop-target-folder');
-              if (autoExpand && !state.expandedFolders.has(targetId) && state.folders.some((c) => (c.parents || []).includes(targetId))) {
+              row.classList.add(cls);
+              if (mode === 'inside' && !state.expandedFolders.has(targetId) && state.folders.some((c) => (c.parents || []).includes(targetId))) {
                 expandHoverTimer = setTimeout(() => {
                   state.expandedFolders.add(targetId);
                   renderSidebar();
@@ -121,29 +159,61 @@
               }
             }
           });
-          el.addEventListener('dragleave', (e) => {
-            if (!el.contains(e.relatedTarget)) {
-              el.classList.remove('drop-target-folder');
+          row.addEventListener('dragleave', (e) => {
+            if (!row.contains(e.relatedTarget)) {
+              row.classList.remove('drop-target-folder', 'drop-before-folder', 'drop-after-folder');
               if (expandHoverTimer) { clearTimeout(expandHoverTimer); expandHoverTimer = null; }
             }
+          });
+          row.addEventListener('drop', async (e) => {
+            const dragId = state.draggingFolderId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+            const rect = row.getBoundingClientRect();
+            const relY = e.clientY - rect.top;
+            const mode = relY < rect.height * 0.25 ? 'before' : (relY > rect.height * 0.75 ? 'after' : 'inside');
+            clearDropHighlights();
+            state.draggingFolderId = null;
+            if (mode === 'inside') {
+              if (!canDropIntoParent(dragId, targetId)) return;
+              e.preventDefault();
+              await moveFolderToParent(dragId, targetId);
+            } else {
+              if (!canDropRelative(dragId, targetId)) return;
+              e.preventDefault();
+              await reorderFolderRelative(dragId, targetId, mode);
+            }
+          });
+        });
+
+        const bindRootDropZone = (el, getTargetParentId) => {
+          if (!el || el.dataset.dropBound) return;
+          el.dataset.dropBound = '1';
+          el.addEventListener('dragover', (e) => {
+            const dragId = state.draggingFolderId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+            const targetId = getTargetParentId();
+            if (!canDropIntoParent(dragId, targetId)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            if (!el.classList.contains('drop-target-folder')) {
+              clearDropHighlights();
+              el.classList.add('drop-target-folder');
+            }
+          });
+          el.addEventListener('dragleave', (e) => {
+            if (!el.contains(e.relatedTarget)) el.classList.remove('drop-target-folder');
           });
           el.addEventListener('drop', async (e) => {
             const dragId = state.draggingFolderId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
             const targetId = getTargetParentId();
             clearDropHighlights();
             state.draggingFolderId = null;
-            if (!canDropFolder(dragId, targetId)) return;
+            if (!canDropIntoParent(dragId, targetId)) return;
             e.preventDefault();
             await moveFolderToParent(dragId, targetId);
           });
         };
 
-        treesScope.querySelectorAll('[data-drop-folder]').forEach((row) => {
-          const targetId = row.getAttribute('data-drop-folder');
-          bindFolderDropZone(row, () => targetId, true);
-        });
-        bindFolderDropZone(document.getElementById('sidebarProjectsRootDrop'), () => state.rootFolderId, false);
-        bindFolderDropZone(document.getElementById('sidebarInventoryRootDrop'), () => state.inventoryRootId, false);
+        bindRootDropZone(document.getElementById('sidebarProjectsRootDrop'), () => state.rootFolderId);
+        bindRootDropZone(document.getElementById('sidebarInventoryRootDrop'), () => state.inventoryRootId);
 
         function closeFolderMenu() {
           const old = document.getElementById('treeMenuPopover');
@@ -347,7 +417,7 @@
         return opts;
       }
 
-      async function moveFolderToParent(folderId, newParentId) {
+      async function moveFolderToParent(folderId, newParentId, skipRender = false) {
         const folder = state.folders.find((f) => f.id === folderId);
         if (!folder || !newParentId || folderId === state.inventoryRootId) return;
         const oldParentId = (folder.parents || [])[0] || state.rootFolderId;
@@ -361,8 +431,7 @@
           DemoAdapter.save(demo);
           state.folders = demo.folders;
           state.expandedFolders.add(newParentId);
-          renderSidebar();
-          renderMainView();
+          if (!skipRender) { renderSidebar(); renderMainView(); }
           return;
         }
         showSyncStatus('Verschiebe Ordner in Drive…', true);
@@ -370,13 +439,44 @@
           await DriveAdapter.moveFile(folderId, oldParentId, newParentId);
           folder.parents = [newParentId];
           state.expandedFolders.add(newParentId);
-          renderSidebar();
-          renderMainView();
+          if (!skipRender) { renderSidebar(); renderMainView(); }
         } catch (err) {
           await uiAlert(err.message, 'Fehler');
         } finally {
           showSyncStatus('', false);
         }
+      }
+
+      async function reorderFolderRelative(dragId, targetFolderId, position) {
+        const targetFolder = state.folders.find((f) => f.id === targetFolderId);
+        if (!targetFolder) return;
+        const targetParentId = (targetFolder.parents || [])[0] || state.rootFolderId;
+        const dragFolder = state.folders.find((f) => f.id === dragId);
+        if (!dragFolder) return;
+        const oldParentId = (dragFolder.parents || [])[0] || state.rootFolderId;
+        if (oldParentId !== targetParentId) {
+          await moveFolderToParent(dragId, targetParentId, true);
+        }
+        if (!state.folderOrder || typeof state.folderOrder !== 'object') state.folderOrder = {};
+        const prevOrder = Array.isArray(state.folderOrder[targetParentId]) ? state.folderOrder[targetParentId] : [];
+        const idxMap = new Map(prevOrder.map((id, i) => [id, i]));
+        const siblings = state.folders
+          .filter((f) => (f.parents || []).includes(targetParentId) && f.id !== state.inventoryRootId)
+          .slice()
+          .sort((a, b) => {
+            const ia = idxMap.has(a.id) ? idxMap.get(a.id) : Infinity;
+            const ib = idxMap.has(b.id) ? idxMap.get(b.id) : Infinity;
+            return ia - ib;
+          })
+          .map((f) => f.id)
+          .filter((id) => id !== dragId);
+        const tIdx = siblings.indexOf(targetFolderId);
+        const insertAt = tIdx < 0 ? siblings.length : (position === 'before' ? tIdx : tIdx + 1);
+        siblings.splice(insertAt, 0, dragId);
+        state.folderOrder[targetParentId] = siblings;
+        renderSidebar();
+        renderMainView();
+        await saveFolderOrder();
       }
 
       function promptMoveFolder(folderId) {

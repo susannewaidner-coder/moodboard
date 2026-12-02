@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.0.73';
+      const APP_VERSION = 'v1.0.74';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -68,6 +68,8 @@
         folderIconsFileId: null,
         boardTemplates: [],
         templatesFileId: null,
+        folderOrder: {},
+        folderOrderFileId: null,
         inventoryRootId: null,
         activeTagFilters: new Set(),
         activeLocationFilters: new Set(),
@@ -548,8 +550,32 @@
             const data = await DriveAdapter.downloadJson(tplFile.id);
             if (Array.isArray(data.templates)) state.boardTemplates = data.templates;
           }
+
+          const orderFile = files.find((f) => f.name === 'folder_order.json');
+          if (orderFile) {
+            state.folderOrderFileId = orderFile.id;
+            const data = await DriveAdapter.downloadJson(orderFile.id);
+            if (data && typeof data.order === 'object' && data.order) state.folderOrder = data.order;
+          }
         } catch (e) {
           console.warn('Root-Metadaten konnten nicht geladen werden:', e);
+        }
+      }
+
+      async function saveFolderOrder() {
+        if (state.mode === 'demo') {
+          const demo = DemoAdapter.load();
+          demo.folderOrder = state.folderOrder;
+          DemoAdapter.save(demo);
+          return;
+        }
+        if (state.mode !== 'drive' || !state.rootFolderId || !state.accessToken) return;
+        try {
+          const blob = new Blob([JSON.stringify({ order: state.folderOrder }, null, 2)], { type: 'application/json' });
+          const saved = await DriveAdapter.uploadMultipart(state.rootFolderId, 'folder_order.json', 'application/json', blob, state.folderOrderFileId);
+          state.folderOrderFileId = saved.id;
+        } catch (e) {
+          console.warn('folder_order.json konnte nicht gespeichert werden:', e);
         }
       }
 
@@ -860,6 +886,7 @@
         if (Array.isArray(demo.globalLocations)) state.globalLocations = demo.globalLocations;
         state.folderIcons = (demo.folderIcons && typeof demo.folderIcons === 'object') ? demo.folderIcons : {};
         state.boardTemplates = Array.isArray(demo.boardTemplates) ? demo.boardTemplates : [];
+        state.folderOrder = (demo.folderOrder && typeof demo.folderOrder === 'object') ? demo.folderOrder : {};
         state.rootFolderId = demo.rootFolderId;
         state.folders = demo.folders;
         let invFolder = state.folders.find((f) => f.name === '_Inventory' && (f.parents || []).includes(state.rootFolderId));
