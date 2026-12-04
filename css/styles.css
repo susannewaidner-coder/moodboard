@@ -955,7 +955,21 @@
       }
 
       .topbar {
-        padding: 10px 14px;
+        padding: 6px 12px;
+        gap: 6px;
+      }
+
+      .search-box {
+        min-width: 130px;
+      }
+
+      .topbar-actions {
+        gap: 4px;
+      }
+
+      .topbar-actions .btn-sm {
+        padding: 3px 7px;
+        font-size: 0.72rem;
       }
     }
 
@@ -1303,7 +1317,7 @@
 
     .canvas-selection-bar {
       position: sticky;
-      top: calc(var(--topbar-h, 46px) + 42px);
+      top: calc(var(--topbar-h, 46px) + var(--canvas-tb-h, 42px));
       z-index: 25;
       display: flex;
       align-items: center;
@@ -1317,7 +1331,7 @@
     }
 
     .canvas-view-wrap.fullscreen .canvas-selection-bar {
-      top: 42px;
+      top: var(--canvas-tb-h, 42px);
     }
 
     .canvas-selection-bar .btn-sm {
@@ -1910,7 +1924,7 @@
 
     .bulk-action-bar {
       position: sticky;
-      top: calc(var(--topbar-h, 46px) + 46px);
+      top: calc(var(--topbar-h, 46px) + var(--gallery-tb-h, 46px));
       z-index: 24;
       display: flex;
       align-items: center;

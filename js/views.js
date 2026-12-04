@@ -3209,17 +3209,49 @@
 
       (function bindTopbarStickyHeight() {
         const topbarEl = document.querySelector('.topbar');
-        if (!topbarEl) return;
+        const viewCont = document.getElementById('viewContainer');
         const update = () => {
-          document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(topbarEl.getBoundingClientRect().height)}px`);
+          if (topbarEl) {
+            document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(topbarEl.getBoundingClientRect().height)}px`);
+          }
+          const gTb = document.querySelector('.gallery-toolbar');
+          if (gTb) {
+            document.documentElement.style.setProperty('--gallery-tb-h', `${Math.ceil(gTb.getBoundingClientRect().height)}px`);
+          }
+          const cTb = document.querySelector('.canvas-toolbar');
+          if (cTb) {
+            document.documentElement.style.setProperty('--canvas-tb-h', `${Math.ceil(cTb.getBoundingClientRect().height)}px`);
+          }
         };
         update();
         if (typeof ResizeObserver !== 'undefined') {
-          new ResizeObserver(update).observe(topbarEl);
+          const ro = new ResizeObserver(update);
+          if (topbarEl) ro.observe(topbarEl);
+          if (viewCont) ro.observe(viewCont);
         } else {
           window.addEventListener('resize', update);
         }
+        if (typeof MutationObserver !== 'undefined' && viewCont) {
+          new MutationObserver(update).observe(viewCont, { childList: true });
+        }
       })();
+
+      if (!window._galleryPopoverCloseBound) {
+        window._galleryPopoverCloseBound = true;
+        const closeAllFilterPopovers = () => {
+          state.tagDropdownOpen = false;
+          state.locationDropdownOpen = false;
+          state._todoHiddenPopoverOpen = false;
+          ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover'].forEach((pid) => {
+            const p = document.getElementById(pid);
+            if (p) p.classList.add('hidden');
+          });
+        };
+        document.addEventListener('click', closeAllFilterPopovers);
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeAllFilterPopovers();
+        });
+      }
 
 
       /* ========================================================================
