@@ -911,6 +911,7 @@
         const popover = document.getElementById('tagFilterPopover');
         toggleFilterBtn.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (window.closeAllAppPopovers) window.closeAllAppPopovers('tagFilterPopover');
           state.tagDropdownOpen = !state.tagDropdownOpen;
           popover.classList.toggle('hidden', !state.tagDropdownOpen);
         });
@@ -942,6 +943,7 @@
         const locPopover = document.getElementById('locationFilterPopover');
         toggleLocBtn.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (window.closeAllAppPopovers) window.closeAllAppPopovers('locationFilterPopover');
           state.locationDropdownOpen = !state.locationDropdownOpen;
           locPopover.classList.toggle('hidden', !state.locationDropdownOpen);
         });
@@ -1180,9 +1182,13 @@
         if (gManageBtn && gManagePop) {
           gManageBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (window.closeAllAppPopovers) window.closeAllAppPopovers('galleryManagePopover');
             gManagePop.classList.toggle('hidden');
           });
-          gManagePop.addEventListener('click', (e) => e.stopPropagation());
+          gManagePop.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (e.target.closest('.tree-menu-item')) gManagePop.classList.add('hidden');
+          });
         }
         document.getElementById('manageTagsBtn').addEventListener('click', () => { if (gManagePop) gManagePop.classList.add('hidden'); openTagsManagerModal(); });
         document.getElementById('manageLocationsBtn').addEventListener('click', () => { if (gManagePop) gManagePop.classList.add('hidden'); openLocationsManagerModal(); });
@@ -3257,19 +3263,22 @@
 
       if (!window._galleryPopoverCloseBound) {
         window._galleryPopoverCloseBound = true;
-        const closeAllFilterPopovers = () => {
-          state.tagDropdownOpen = false;
-          state.locationDropdownOpen = false;
-          state._todoHiddenPopoverOpen = false;
+        window.closeAllAppPopovers = (exceptId = null) => {
+          if (exceptId !== 'tagFilterPopover') state.tagDropdownOpen = false;
+          if (exceptId !== 'locationFilterPopover') state.locationDropdownOpen = false;
+          if (exceptId !== 'todoHiddenPopover') state._todoHiddenPopoverOpen = false;
           ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover', 'topbarMorePopover', 'galleryManagePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'selCropPopover'].forEach((pid) => {
+            if (pid === exceptId) return;
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');
           });
         };
-        document.addEventListener('click', closeAllFilterPopovers);
+        document.addEventListener('click', () => window.closeAllAppPopovers());
         document.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') {
-            closeAllFilterPopovers();
+            window.closeAllAppPopovers();
+            const uiDlg = document.getElementById('uiDialogModal');
+            if (uiDlg && !uiDlg.classList.contains('hidden')) return;
             const openModals = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)')).filter((m) => m.id !== 'uiDialogModal');
             if (openModals.length > 0) {
               closeModal(openModals[openModals.length - 1].id);
@@ -3281,6 +3290,7 @@
         if (topMoreBtn && topMorePop) {
           topMoreBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            window.closeAllAppPopovers('topbarMorePopover');
             topMorePop.classList.toggle('hidden');
           });
           topMorePop.addEventListener('click', (e) => {
@@ -3538,6 +3548,7 @@
           if (toggleHiddenBtn && hiddenPop) {
             toggleHiddenBtn.addEventListener('click', (e) => {
               e.stopPropagation();
+              if (window.closeAllAppPopovers) window.closeAllAppPopovers('todoHiddenPopover');
               state._todoHiddenPopoverOpen = !state._todoHiddenPopoverOpen;
               hiddenPop.classList.toggle('hidden', !state._todoHiddenPopoverOpen);
             });

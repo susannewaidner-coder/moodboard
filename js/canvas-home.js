@@ -460,7 +460,7 @@
                   ${!isPh ? `
                     <span class="sel-group canvas-options-wrap">
                       <button id="selCropMenuBtn" class="btn btn-sm" type="button" title="Bildausschnitt &amp; Zoom anpassen">🔍 Ausschnitt ▾</button>
-                      <div id="selCropPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+                      <div id="selCropPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; gap:8px;">
                         <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
                           <span>Links / Rechts</span>
                           <input id="selCropX" type="range" min="0" max="100" value="${fc.cropX ?? 50}" style="width:105px;" />
@@ -1134,6 +1134,7 @@
         if (selCropBtn && selCropPop) {
           selCropBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (window.closeAllAppPopovers) window.closeAllAppPopovers('selCropPopover');
             selCropPop.classList.toggle('hidden');
           });
           selCropPop.addEventListener('click', (e) => e.stopPropagation());
@@ -1144,20 +1145,6 @@
           if (!inp) return;
           inp.addEventListener('input', applyCropToSelected);
           inp.addEventListener('change', () => scheduleBoardSave(folderId));
-        });
-
-        const selOrigBtn = document.getElementById('selOrigRatioBtn');
-        if (selOrigBtn) selOrigBtn.addEventListener('click', () => {
-          for (const it of visualItems) {
-            if (!state.selectedCanvasIds.has(it.id)) continue;
-            const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
-            if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
-              it.canvas.shape = 'rect';
-              it.canvas.h = Math.max(60, Math.round(it.canvas.w * (imgEl.naturalHeight / imgEl.naturalWidth)));
-            }
-          }
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
         });
 
         const selEditElBtn = document.getElementById('selEditElBtn');
@@ -1476,20 +1463,16 @@
         const addMenuPop = document.getElementById('canvasAddMenuPopover');
         optBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          addMenuPop.classList.add('hidden');
+          if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasOptionsPopover');
           optPop.classList.toggle('hidden');
         });
         optPop.addEventListener('click', (e) => e.stopPropagation());
         addMenuBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          optPop.classList.add('hidden');
+          if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasAddMenuPopover');
           addMenuPop.classList.toggle('hidden');
         });
         addMenuPop.addEventListener('click', (e) => e.stopPropagation());
-        document.addEventListener('click', () => {
-          optPop.classList.add('hidden');
-          addMenuPop.classList.add('hidden');
-        }, { once: true });
 
         if (state.canvasSplitOpen) {
           const splitEl = document.getElementById('canvasSplitPanel');
