@@ -308,7 +308,129 @@
           ...visualItems.filter((it) => state.selectedCanvasIds.has(it.id)).map((it) => ({ kind: 'item', obj: it, box: it.canvas })),
           ...canvasElements.filter((el) => state.selectedCanvasIds.has(el.id)).map((el) => ({ kind: 'el', obj: el, box: el }))
         ];
-        const firstSel = selectedList[0] || null;
+
+        function getAllBoxEntries() {
+          return [
+            ...visualItems.map((it) => ({ kind: 'item', obj: it, box: it.canvas })),
+            ...canvasElements.map((el) => ({ kind: 'el', obj: el, box: el }))
+          ];
+        }
+        function getSelectedList() {
+          return getAllBoxEntries().filter((e) => state.selectedCanvasIds.has(e.obj.id));
+        }
+        function buildSelectionBarHtml(selList) {
+          const first = selList[0] || null;
+          return `
+            <span class="sel-group">
+              <button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selList.length})</button>
+            </span>
+            ${selList.length > 0 ? `
+              ${first && (first.kind === 'item' || first.obj.type === 'placeholder') ? (() => {
+                const fc = first.box;
+                const isPh = first.obj.type === 'placeholder';
+                const fCol = fc.frameColor || (fc.frame === 'white' ? '#FFFFFF' : '');
+                const fWidth = Math.max(1, Number(fc.frameWidth) || 6);
+                const hasShadow = fc.shadow !== false;
+                const selFit = fc.fitMode || fitMode;
+                return `
+                  <span class="sel-group" title="Form &amp; Format">
+                    ${isPh ? '<button id="selAssignPlaceholderBtn" class="btn btn-oak btn-sm" type="button">🖼️ Bild zuweisen</button>' : ''}
+                    <button class="btn btn-sm ${(!fc.shape || fc.shape === 'rect') ? 'btn-oak' : ''}" data-sel-shape="rect" type="button" title="Rechteck">▭</button>
+                    <button class="btn btn-sm ${fc.shape === 'rounded' ? 'btn-oak' : ''}" data-sel-shape="rounded" type="button" title="Abgerundet">▢</button>
+                    ${fc.shape === 'rounded' ? `<input id="selRadiusInput" class="form-control" type="number" min="2" max="140" value="${fc.borderRadius ?? 14}" title="Eckenradius (px)" style="width:46px; padding:3px 5px; font-size:0.78rem;" />` : ''}
+                    <button class="btn btn-sm ${fc.shape === 'circle' ? 'btn-oak' : ''}" data-sel-shape="circle" type="button" title="Kreis">◯</button>
+                    <button class="btn btn-sm ${fc.shape === 'semicircle' ? 'btn-oak' : ''}" data-sel-shape="semicircle" type="button" title="Halbkreis">◐</button>
+                    <button class="btn btn-sm ${fc.shape === 'quartercircle' ? 'btn-oak' : ''}" data-sel-shape="quartercircle" type="button" title="Viertelkreis">◔</button>
+                    ${(fc.shape === 'semicircle' || fc.shape === 'quartercircle') ? `<button class="btn btn-sm" id="selRotateShapeBtn" type="button" title="Form um 90° drehen">↻</button>` : ''}
+                    ${!isPh ? `
+                      <select id="canvasRatioSelect" class="form-control" style="padding:3px 6px; font-size:0.78rem; width:auto;" title="Seitenverhältnis">
+                        <option value="">Format…</option>
+                        <option value="free" ${fc.freeResize ? 'selected' : ''}>🔓 Frei</option>
+                        <option value="original">Original</option>
+                        <option value="1:1">1:1</option>
+                        <option value="4:3">4:3</option>
+                        <option value="3:4">3:4</option>
+                      </select>
+                      <button id="canvasFitBtn" class="btn btn-sm ${selFit === 'contain' ? 'btn-oak' : ''}" type="button" title="Bilddarstellung umschalten: Kachel ausfüllen vs. Ganzes Bild">
+                        ${selFit === 'contain' ? '🖼️ Ganz' : '✂️ Füllen'}
+                      </button>
+                      <button id="selRemoveBgBtn" class="btn btn-sm ${fc.removeWhiteBg ? 'btn-oak' : ''}" type="button" title="Weißen Hintergrund transparent freistellen">🪄 Freistellen</button>
+                      ${fc.removeWhiteBg ? `<input id="selBgTolerance" type="range" min="1" max="60" value="${fc.bgTolerance ?? 8}" style="width:56px;" title="Weiß-Toleranz: ${fc.bgTolerance ?? 8}" />` : ''}
+                    ` : ''}
+                    <button id="selImgTextBtn" class="btn btn-sm ${fc.overlayText && (fc.overlayText.text || fc.overlayText.heading) ? 'btn-oak' : ''}" type="button" title="Text/Badge direkt auf dieser Kachel anzeigen">🔤 Text</button>
+                  </span>
+                  <span class="sel-group" title="Rahmen &amp; Schatten">
+                    <button class="btn btn-sm ${fCol ? 'btn-oak' : ''}" id="selFrameToggleBtn" type="button">⬜ Rand</button>
+                    <div class="hex-color-pair">
+                      <input id="selFrameColorInput" type="color" value="${escapeHtml(fCol || '#FFFFFF')}" title="Randfarbe" />
+                      <input id="selFrameColorHex" class="form-control hex-input" type="text" maxlength="7" value="${escapeHtml((fCol || '#FFFFFF').toUpperCase())}" placeholder="#FFFFFF" />
+                      <input id="selFrameWidthInput" class="form-control" type="number" min="1" max="24" value="${fWidth}" title="Randbreite (px)" style="width:46px; padding:3px 5px; font-size:0.78rem;" />
+                    </div>
+                    <button class="btn btn-sm ${hasShadow ? 'btn-oak' : ''}" id="selShadowToggleBtn" type="button" title="Schatten ein-/ausschalten">🌑</button>
+                  </span>
+                  ${!isPh ? `
+                    <span class="sel-group canvas-options-wrap">
+                      <button id="selCropMenuBtn" class="btn btn-sm" type="button" title="Bildausschnitt &amp; Zoom anpassen">🔍 Ausschnitt ▾</button>
+                      <div id="selCropPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; gap:8px;">
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
+                          <span>Links / Rechts</span>
+                          <input id="selCropX" type="range" min="0" max="100" value="${fc.cropX ?? 50}" style="width:105px;" />
+                        </label>
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
+                          <span>Oben / Unten</span>
+                          <input id="selCropY" type="range" min="0" max="100" value="${fc.cropY ?? 50}" style="width:105px;" />
+                        </label>
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
+                          <span>Zoom</span>
+                          <input id="selCropZoom" type="range" min="1" max="2.5" step="0.05" value="${fc.cropZoom || 1}" style="width:105px;" />
+                        </label>
+                      </div>
+                    </span>
+                  ` : ''}
+                `;
+              })() : ''}
+              ${first && first.kind === 'el' && first.obj.type !== 'placeholder' ? `
+                <span class="sel-group">
+                  <button class="btn btn-sm" id="selEditElBtn" type="button">✏️ Bearbeiten</button>
+                </span>
+              ` : ''}
+              <span class="sel-group">
+                <button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button>
+                <button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>
+                ${first && first.kind === 'item' ? '<button class="btn btn-sm" id="selResetBtn" type="button" title="Form, Rand, Schatten, Ausschnitt &amp; Format zurücksetzen">↺</button>' : ''}
+                ${!isInventoryFolder(folderId) && !isRecipesFolder(folderId) && selList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventar verschieben &amp; verknüpfen">📦 Ins Inventar</button><button class="btn btn-sm" id="selMoveToRecBtn" type="button" title="Ausgewählte Bilder in Rezepte verschieben &amp; verknüpfen">🍳 In Rezepte</button>' : ''}
+                <button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>
+              </span>
+            ` : `<span style="color:var(--text-muted);">Klicke auf ein Element auf dem Board, um Form, Rand, Ausschnitt oder Ebene anzupassen…</span>`}
+          `;
+        }
+        function stepLayerOrder(dir) {
+          if (state.selectedCanvasIds.size === 0) return;
+          pushCanvasUndo(folderId);
+          const sorted = getAllBoxEntries().sort((a, b) => (a.box.z || 1) - (b.box.z || 1));
+          sorted.forEach((e, idx) => { e.box.z = idx + 1; });
+          if (dir > 0) {
+            for (let i = sorted.length - 2; i >= 0; i--) {
+              if (state.selectedCanvasIds.has(sorted[i].obj.id) && !state.selectedCanvasIds.has(sorted[i + 1].obj.id)) {
+                const tmp = sorted[i].box.z;
+                sorted[i].box.z = sorted[i + 1].box.z;
+                sorted[i + 1].box.z = tmp;
+                [sorted[i], sorted[i + 1]] = [sorted[i + 1], sorted[i]];
+              }
+            }
+          } else {
+            for (let i = 1; i < sorted.length; i++) {
+              if (state.selectedCanvasIds.has(sorted[i].obj.id) && !state.selectedCanvasIds.has(sorted[i - 1].obj.id)) {
+                const tmp = sorted[i].box.z;
+                sorted[i].box.z = sorted[i - 1].box.z;
+                sorted[i - 1].box.z = tmp;
+                [sorted[i], sorted[i - 1]] = [sorted[i - 1], sorted[i]];
+              }
+            }
+          }
+          scheduleBoardSave(folderId);
+          renderCanvasView(container, statsEl, folderId);
+        }
 
         container.innerHTML = `
           <div id="canvasViewWrap" class="canvas-view-wrap ${state.canvasFullscreen ? 'fullscreen' : ''}">
@@ -410,87 +532,7 @@
           </div>
 
           <div id="canvasSelectionBar" class="canvas-selection-bar" style="${selectedList.length === 0 ? 'display:none;' : ''}">
-            <span class="sel-group">
-              <button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selectedList.length})</button>
-            </span>
-            ${selectedList.length > 0 ? `
-              ${firstSel && (firstSel.kind === 'item' || firstSel.obj.type === 'placeholder') ? (() => {
-                const fc = firstSel.box;
-                const isPh = firstSel.obj.type === 'placeholder';
-                const fCol = fc.frameColor || (fc.frame === 'white' ? '#FFFFFF' : '');
-                const fWidth = Math.max(1, Number(fc.frameWidth) || 6);
-                const hasShadow = fc.shadow !== false;
-                const selFit = fc.fitMode || fitMode;
-                return `
-                  <span class="sel-group" title="Form &amp; Format">
-                    ${isPh ? '<button id="selAssignPlaceholderBtn" class="btn btn-oak btn-sm" type="button">🖼️ Bild zuweisen</button>' : ''}
-                    <button class="btn btn-sm ${(!fc.shape || fc.shape === 'rect') ? 'btn-oak' : ''}" data-sel-shape="rect" type="button" title="Rechteck">▭</button>
-                    <button class="btn btn-sm ${fc.shape === 'rounded' ? 'btn-oak' : ''}" data-sel-shape="rounded" type="button" title="Abgerundet">▢</button>
-                    ${fc.shape === 'rounded' ? `<input id="selRadiusInput" class="form-control" type="number" min="2" max="140" value="${fc.borderRadius ?? 14}" title="Eckenradius (px)" style="width:46px; padding:3px 5px; font-size:0.78rem;" />` : ''}
-                    <button class="btn btn-sm ${fc.shape === 'circle' ? 'btn-oak' : ''}" data-sel-shape="circle" type="button" title="Kreis">◯</button>
-                    <button class="btn btn-sm ${fc.shape === 'semicircle' ? 'btn-oak' : ''}" data-sel-shape="semicircle" type="button" title="Halbkreis">◐</button>
-                    <button class="btn btn-sm ${fc.shape === 'quartercircle' ? 'btn-oak' : ''}" data-sel-shape="quartercircle" type="button" title="Viertelkreis">◔</button>
-                    ${(fc.shape === 'semicircle' || fc.shape === 'quartercircle') ? `<button class="btn btn-sm" id="selRotateShapeBtn" type="button" title="Form um 90° drehen">↻</button>` : ''}
-                    ${!isPh ? `
-                      <select id="canvasRatioSelect" class="form-control" style="padding:3px 6px; font-size:0.78rem; width:auto;" title="Seitenverhältnis">
-                        <option value="">Format…</option>
-                        <option value="free" ${fc.freeResize ? 'selected' : ''}>🔓 Frei</option>
-                        <option value="original">Original</option>
-                        <option value="1:1">1:1</option>
-                        <option value="4:3">4:3</option>
-                        <option value="3:4">3:4</option>
-                      </select>
-                      <button id="canvasFitBtn" class="btn btn-sm ${selFit === 'contain' ? 'btn-oak' : ''}" type="button" title="Bilddarstellung umschalten: Kachel ausfüllen vs. Ganzes Bild">
-                        ${selFit === 'contain' ? '🖼️ Ganz' : '✂️ Füllen'}
-                      </button>
-                      <button id="selRemoveBgBtn" class="btn btn-sm ${fc.removeWhiteBg ? 'btn-oak' : ''}" type="button" title="Weißen Hintergrund transparent freistellen">🪄 Freistellen</button>
-                      ${fc.removeWhiteBg ? `<input id="selBgTolerance" type="range" min="1" max="60" value="${fc.bgTolerance ?? 8}" style="width:56px;" title="Weiß-Toleranz: ${fc.bgTolerance ?? 8}" />` : ''}
-                    ` : ''}
-                    <button id="selImgTextBtn" class="btn btn-sm ${fc.overlayText && (fc.overlayText.text || fc.overlayText.heading) ? 'btn-oak' : ''}" type="button" title="Text/Badge direkt auf dieser Kachel anzeigen">🔤 Text</button>
-                  </span>
-                  <span class="sel-group" title="Rahmen &amp; Schatten">
-                    <button class="btn btn-sm ${fCol ? 'btn-oak' : ''}" id="selFrameToggleBtn" type="button">⬜ Rand</button>
-                    <div class="hex-color-pair">
-                      <input id="selFrameColorInput" type="color" value="${escapeHtml(fCol || '#FFFFFF')}" title="Randfarbe" />
-                      <input id="selFrameColorHex" class="form-control hex-input" type="text" maxlength="7" value="${escapeHtml((fCol || '#FFFFFF').toUpperCase())}" placeholder="#FFFFFF" />
-                      <input id="selFrameWidthInput" class="form-control" type="number" min="1" max="24" value="${fWidth}" title="Randbreite (px)" style="width:46px; padding:3px 5px; font-size:0.78rem;" />
-                    </div>
-                    <button class="btn btn-sm ${hasShadow ? 'btn-oak' : ''}" id="selShadowToggleBtn" type="button" title="Schatten ein-/ausschalten">🌑</button>
-                  </span>
-                  ${!isPh ? `
-                    <span class="sel-group canvas-options-wrap">
-                      <button id="selCropMenuBtn" class="btn btn-sm" type="button" title="Bildausschnitt &amp; Zoom anpassen">🔍 Ausschnitt ▾</button>
-                      <div id="selCropPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; gap:8px;">
-                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
-                          <span>Links / Rechts</span>
-                          <input id="selCropX" type="range" min="0" max="100" value="${fc.cropX ?? 50}" style="width:105px;" />
-                        </label>
-                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
-                          <span>Oben / Unten</span>
-                          <input id="selCropY" type="range" min="0" max="100" value="${fc.cropY ?? 50}" style="width:105px;" />
-                        </label>
-                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
-                          <span>Zoom</span>
-                          <input id="selCropZoom" type="range" min="1" max="2.5" step="0.05" value="${fc.cropZoom || 1}" style="width:105px;" />
-                        </label>
-                      </div>
-                    </span>
-                  ` : ''}
-                `;
-              })() : ''}
-              ${firstSel && firstSel.kind === 'el' && firstSel.obj.type !== 'placeholder' ? `
-                <span class="sel-group">
-                  <button class="btn btn-sm" id="selEditElBtn" type="button">✏️ Bearbeiten</button>
-                </span>
-              ` : ''}
-              <span class="sel-group">
-                <button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button>
-                <button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>
-                ${firstSel && firstSel.kind === 'item' ? '<button class="btn btn-sm" id="selResetBtn" type="button" title="Form, Rand, Schatten, Ausschnitt &amp; Format zurücksetzen">↺</button>' : ''}
-                ${!isInventoryFolder(folderId) && !isRecipesFolder(folderId) && selectedList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventar verschieben &amp; verknüpfen">📦 Ins Inventar</button><button class="btn btn-sm" id="selMoveToRecBtn" type="button" title="Ausgewählte Bilder in Rezepte verschieben &amp; verknüpfen">🍳 In Rezepte</button>' : ''}
-                <button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>
-              </span>
-            ` : `<span style="color:var(--text-muted);">Klicke auf ein Element auf dem Board, um Form, Rand, Ausschnitt oder Ebene anzupassen…</span>`}
+            ${buildSelectionBarHtml(selectedList)}
           </div>
 
           <div class="canvas-split-layout ${state.canvasSplitOpen ? 'with-split' : ''}">
@@ -783,24 +825,10 @@
         }
 
         // Drive-Bilder CORS-frei nachladen und danach Palette aktualisieren
-        let pendingImgs = 0;
-        stage.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
-          const fileId = imgEl.getAttribute('data-drive-img');
-          if (!fileId || state.mode !== 'drive') {
-            if (imgEl.complete && imgEl.naturalWidth) maybeSnapAutoAspect(imgEl);
-            else imgEl.addEventListener('load', () => maybeSnapAutoAspect(imgEl), { once: true });
-            return;
-          }
-          pendingImgs++;
-          try {
-            imgEl.src = await DriveAdapter.fetchBlobUrl(fileId);
-            imgEl.addEventListener('load', () => maybeSnapAutoAspect(imgEl), { once: true });
-          } catch (e) {
-            console.warn(e);
-          } finally {
-            pendingImgs--;
-            if (pendingImgs === 0) setTimeout(updatePaletteBar, 80);
-          }
+        hydrateDriveImages(stage, {
+          lazy: false,
+          onLoaded: (imgEl) => maybeSnapAutoAspect(imgEl),
+          onAllDone: () => setTimeout(updatePaletteBar, 80)
         });
         setTimeout(updatePaletteBar, 120);
 
@@ -855,59 +883,338 @@
           scheduleBoardSave(folderId);
         }
 
-        const fitBtn = document.getElementById('canvasFitBtn');
-        if (fitBtn) fitBtn.addEventListener('click', () => {
-          const selItems = visualItems.filter((it) => state.selectedCanvasIds.has(it.id));
-          if (selItems.length > 0) {
-            const allContain = selItems.every((it) => (it.canvas.fitMode || fitMode) === 'contain');
-            const next = allContain ? 'cover' : 'contain';
-            selItems.forEach((it) => { it.canvas.fitMode = next; });
-            scheduleBoardSave(folderId);
-          } else {
-            const next = fitMode === 'contain' ? 'cover' : 'contain';
-            state.canvasFitMode = next;
-            visualItems.forEach((it) => { if (it.canvas) delete it.canvas.fitMode; });
-            saveCanvasSetting({ fitMode: next });
-          }
-          renderCanvasView(container, statsEl, folderId);
-        });
+        const getSelTiles = () => getAllBoxEntries().filter((e) => state.selectedCanvasIds.has(e.obj.id) && (e.kind === 'item' || e.obj.type === 'placeholder'));
 
-        const ratioSel = document.getElementById('canvasRatioSelect');
-        if (ratioSel) ratioSel.addEventListener('change', (e) => {
-          const mode = e.target.value;
-          if (!mode) return;
-          const targets = state.selectedCanvasIds.size > 0
-            ? visualItems.filter((it) => state.selectedCanvasIds.has(it.id))
-            : visualItems;
-          for (const it of targets) {
-            if (mode === 'free') {
-              it.canvas.freeResize = true;
-              if (!it.canvas.fitMode && fitMode === 'contain') it.canvas.fitMode = 'cover';
+        function bindSelectionBarEvents() {
+          const deselectAllBtn = document.getElementById('canvasDeselectAllBtn');
+          if (deselectAllBtn) deselectAllBtn.addEventListener('click', () => {
+            state.selectedCanvasIds.clear();
+            updateCanvasSelectionUI();
+          });
+
+          const fitBtn = document.getElementById('canvasFitBtn');
+          if (fitBtn) fitBtn.addEventListener('click', () => {
+            const selItems = visualItems.filter((it) => state.selectedCanvasIds.has(it.id));
+            if (selItems.length > 0) {
+              const allContain = selItems.every((it) => (it.canvas.fitMode || fitMode) === 'contain');
+              const next = allContain ? 'cover' : 'contain';
+              selItems.forEach((it) => { it.canvas.fitMode = next; });
+              scheduleBoardSave(folderId);
             } else {
-              delete it.canvas.freeResize;
-              if (mode === '1:1') { it.canvas.w = 220; it.canvas.h = 220; }
-              else if (mode === '4:3') { it.canvas.w = 240; it.canvas.h = 180; }
-              else if (mode === '3:4') { it.canvas.w = 200; it.canvas.h = 266; }
-              else if (mode === 'original') {
-                const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
-                if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
-                  const ratio = imgEl.naturalHeight / imgEl.naturalWidth;
-                  it.canvas.w = 230;
-                  it.canvas.h = Math.max(100, Math.min(420, Math.round(230 * ratio)));
+              const next = fitMode === 'contain' ? 'cover' : 'contain';
+              state.canvasFitMode = next;
+              visualItems.forEach((it) => { if (it.canvas) delete it.canvas.fitMode; });
+              saveCanvasSetting({ fitMode: next });
+            }
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          const ratioSel = document.getElementById('canvasRatioSelect');
+          if (ratioSel) ratioSel.addEventListener('change', (e) => {
+            const mode = e.target.value;
+            if (!mode) return;
+            const targets = state.selectedCanvasIds.size > 0
+              ? visualItems.filter((it) => state.selectedCanvasIds.has(it.id))
+              : visualItems;
+            for (const it of targets) {
+              if (mode === 'free') {
+                it.canvas.freeResize = true;
+                if (!it.canvas.fitMode && fitMode === 'contain') it.canvas.fitMode = 'cover';
+              } else {
+                delete it.canvas.freeResize;
+                if (mode === '1:1') { it.canvas.w = 220; it.canvas.h = 220; }
+                else if (mode === '4:3') { it.canvas.w = 240; it.canvas.h = 180; }
+                else if (mode === '3:4') { it.canvas.w = 200; it.canvas.h = 266; }
+                else if (mode === 'original') {
+                  const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
+                  if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+                    const ratio = imgEl.naturalHeight / imgEl.naturalWidth;
+                    it.canvas.w = 230;
+                    it.canvas.h = Math.max(100, Math.min(420, Math.round(230 * ratio)));
+                  }
                 }
               }
             }
-          }
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
 
-        function getAllBoxEntries() {
-          return [
-            ...visualItems.map((it) => ({ kind: 'item', obj: it, box: it.canvas })),
-            ...canvasElements.map((el) => ({ kind: 'el', obj: el, box: el }))
-          ];
+          const selRemoveBgBtn = document.getElementById('selRemoveBgBtn');
+          if (selRemoveBgBtn) selRemoveBgBtn.addEventListener('click', () => {
+            const selItems = visualItems.filter((it) => state.selectedCanvasIds.has(it.id));
+            const allRemoved = selItems.every((it) => !!it.canvas.removeWhiteBg);
+            selItems.forEach((it) => { it.canvas.removeWhiteBg = !allRemoved; });
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          const selBgTol = document.getElementById('selBgTolerance');
+          if (selBgTol) {
+            let bgTolTimer = null;
+            const applyBgTol = () => {
+              const tol = Math.max(1, Math.min(60, Number(selBgTol.value) || 8));
+              selBgTol.title = `Weiß-Toleranz: ${tol}`;
+              visualItems.forEach((it) => {
+                if (!state.selectedCanvasIds.has(it.id) || !it.canvas.removeWhiteBg) return;
+                it.canvas.bgTolerance = tol;
+                const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
+                if (imgEl && imgEl.dataset.origSrc) {
+                  const tmp = new Image();
+                  tmp.onload = () => {
+                    tmp.dataset.origSrc = imgEl.dataset.origSrc;
+                    imgEl.src = createCutoutDataUrl(tmp, tol);
+                  };
+                  tmp.src = imgEl.dataset.origSrc;
+                }
+              });
+            };
+            selBgTol.addEventListener('input', () => {
+              clearTimeout(bgTolTimer);
+              bgTolTimer = setTimeout(applyBgTol, 70);
+            });
+            selBgTol.addEventListener('change', () => {
+              clearTimeout(bgTolTimer);
+              applyBgTol();
+              scheduleBoardSave(folderId);
+            });
+          }
+
+          document.querySelectorAll('#canvasSelectionBar [data-sel-shape]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const shape = btn.getAttribute('data-sel-shape');
+              for (const entry of getSelTiles()) {
+                entry.box.shape = shape;
+                if (shape === 'circle' || shape === 'quartercircle') {
+                  const size = Math.min(entry.box.w || 200, entry.box.h || 200);
+                  entry.box.w = size;
+                  entry.box.h = size;
+                } else if (shape === 'semicircle') {
+                  const a = ((Number(entry.box.shapeAngle) || 0) % 360 + 360) % 360;
+                  if (a === 90 || a === 270) {
+                    const baseH = Math.max(120, entry.box.h || 200);
+                    entry.box.h = baseH;
+                    entry.box.w = Math.max(60, Math.round(baseH / 2));
+                  } else {
+                    const baseW = Math.max(120, entry.box.w || 220);
+                    entry.box.w = baseW;
+                    entry.box.h = Math.max(60, Math.round(baseW / 2));
+                  }
+                }
+              }
+              scheduleBoardSave(folderId);
+              renderCanvasView(container, statsEl, folderId);
+            });
+          });
+
+          const selFrameBtn = document.getElementById('selFrameToggleBtn');
+          if (selFrameBtn) selFrameBtn.addEventListener('click', () => {
+            const selTiles = getSelTiles();
+            const allFramed = selTiles.every((e) => !!(e.box.frameColor || e.box.frame === 'white'));
+            selTiles.forEach((e) => {
+              e.box.frameColor = allFramed ? '' : '#FFFFFF';
+              delete e.box.frame;
+            });
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          bindHexColorPair(
+            document.getElementById('selFrameColorInput'),
+            document.getElementById('selFrameColorHex'),
+            (col) => {
+              getSelTiles().forEach((e) => {
+                e.box.frameColor = col;
+                delete e.box.frame;
+                const fw = Math.max(1, Number(e.box.frameWidth) || 6);
+                const el = stage.querySelector(`.canvas-item[data-canvas-id="${e.obj.id}"]`);
+                if (el) el.style.border = `${fw}px solid ${col}`;
+              });
+              scheduleBoardSave(folderId);
+            }
+          );
+
+          const selFrameWidthInp = document.getElementById('selFrameWidthInput');
+          if (selFrameWidthInp) {
+            selFrameWidthInp.addEventListener('input', () => {
+              const fw = Math.max(1, Math.min(24, Number(selFrameWidthInp.value) || 6));
+              getSelTiles().forEach((e) => {
+                e.box.frameWidth = fw;
+                if (!e.box.frameColor && e.box.frame !== 'white') e.box.frameColor = '#FFFFFF';
+                const fCol = e.box.frameColor || '#FFFFFF';
+                const el = stage.querySelector(`.canvas-item[data-canvas-id="${e.obj.id}"]`);
+                if (el) el.style.border = `${fw}px solid ${fCol}`;
+              });
+            });
+            selFrameWidthInp.addEventListener('change', () => scheduleBoardSave(folderId));
+          }
+
+          const selShadowBtn = document.getElementById('selShadowToggleBtn');
+          if (selShadowBtn) selShadowBtn.addEventListener('click', () => {
+            const selTiles = getSelTiles();
+            const allOn = selTiles.every((e) => e.box.shadow !== false);
+            selTiles.forEach((e) => { e.box.shadow = !allOn; });
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          const selResetBtn = document.getElementById('selResetBtn');
+          if (selResetBtn) selResetBtn.addEventListener('click', () => {
+            for (const it of visualItems) {
+              if (!state.selectedCanvasIds.has(it.id)) continue;
+              it.canvas.shape = 'rect';
+              it.canvas.frameColor = '';
+              delete it.canvas.frame;
+              delete it.canvas.frameWidth;
+              delete it.canvas.shadow;
+              delete it.canvas.fitMode;
+              delete it.canvas.cropX;
+              delete it.canvas.cropY;
+              delete it.canvas.cropZoom;
+              delete it.canvas.removeWhiteBg;
+              const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
+              if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+                it.canvas.h = Math.max(60, Math.round(it.canvas.w * (imgEl.naturalHeight / imgEl.naturalWidth)));
+              }
+            }
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          function applyCropToSelected() {
+            const cx = Number(document.getElementById('selCropX')?.value ?? 50);
+            const cy = Number(document.getElementById('selCropY')?.value ?? 50);
+            const cz = Number(document.getElementById('selCropZoom')?.value ?? 1);
+            visualItems.forEach((it) => {
+              if (!state.selectedCanvasIds.has(it.id)) return;
+              it.canvas.cropX = cx;
+              it.canvas.cropY = cy;
+              it.canvas.cropZoom = cz;
+              const img = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
+              if (img) {
+                img.style.objectPosition = `${cx}% ${cy}%`;
+                img.style.transform = `scale(${cz})`;
+                img.style.transformOrigin = `${cx}% ${cy}%`;
+              }
+            });
+          }
+          const selCropBtn = document.getElementById('selCropMenuBtn');
+          const selCropPop = document.getElementById('selCropPopover');
+          if (selCropBtn && selCropPop) {
+            selCropBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (window.closeAllAppPopovers) window.closeAllAppPopovers('selCropPopover');
+              selCropPop.classList.toggle('hidden');
+            });
+            selCropPop.addEventListener('click', (e) => e.stopPropagation());
+          }
+
+          ['selCropX', 'selCropY', 'selCropZoom'].forEach((cid) => {
+            const inp = document.getElementById(cid);
+            if (!inp) return;
+            inp.addEventListener('input', applyCropToSelected);
+            inp.addEventListener('change', () => scheduleBoardSave(folderId));
+          });
+
+          const selEditElBtn = document.getElementById('selEditElBtn');
+          if (selEditElBtn) selEditElBtn.addEventListener('click', () => {
+            const el = canvasElements.find((e) => state.selectedCanvasIds.has(e.id));
+            if (el) openCanvasElementEditor(el, folderId, container, statsEl);
+          });
+
+          const selMoveInvBtn = document.getElementById('selMoveToInvBtn');
+          if (selMoveInvBtn) selMoveInvBtn.addEventListener('click', () => {
+            bulkMoveItemsToInventory(folderId, state.selectedCanvasIds, 'inventory');
+          });
+          const selMoveRecBtn = document.getElementById('selMoveToRecBtn');
+          if (selMoveRecBtn) selMoveRecBtn.addEventListener('click', () => {
+            bulkMoveItemsToInventory(folderId, state.selectedCanvasIds, 'recipes');
+          });
+
+          const selRemoveBtn = document.getElementById('selRemoveCanvasBtn');
+          if (selRemoveBtn) selRemoveBtn.addEventListener('click', () => {
+            pushCanvasUndo(folderId);
+            visualItems.forEach((it) => { if (state.selectedCanvasIds.has(it.id)) it.canvasHidden = true; });
+            content.board.canvasElements = canvasElements.filter((el) => !state.selectedCanvasIds.has(el.id));
+            state.selectedCanvasIds.clear();
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          const selAssignPhBtn = document.getElementById('selAssignPlaceholderBtn');
+          if (selAssignPhBtn) selAssignPhBtn.addEventListener('click', () => {
+            const ph = canvasElements.find((e) => e.type === 'placeholder' && state.selectedCanvasIds.has(e.id));
+            if (ph) openPlaceholderPickerModal(ph, folderId, container, statsEl);
+          });
+
+          const selRotateBtn = document.getElementById('selRotateShapeBtn');
+          if (selRotateBtn) selRotateBtn.addEventListener('click', () => {
+            pushCanvasUndo(folderId);
+            getSelTiles().forEach((e) => {
+              e.box.shapeAngle = ((Number(e.box.shapeAngle) || 0) + 90) % 360;
+              if (e.box.shape === 'semicircle') {
+                const oldW = e.box.w;
+                e.box.w = e.box.h;
+                e.box.h = oldW;
+              }
+            });
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          });
+
+          const selRadiusInp = document.getElementById('selRadiusInput');
+          if (selRadiusInp) {
+            selRadiusInp.addEventListener('input', () => {
+              const rad = Math.max(2, Math.min(140, Number(selRadiusInp.value) || 14));
+              getSelTiles().forEach((e) => {
+                e.box.borderRadius = rad;
+                const el = stage.querySelector(`.canvas-item[data-canvas-id="${e.obj.id}"]`);
+                if (el) el.style.borderRadius = `${rad}px`;
+              });
+            });
+            selRadiusInp.addEventListener('change', () => scheduleBoardSave(folderId));
+          }
+
+          const selImgTextBtn = document.getElementById('selImgTextBtn');
+          if (selImgTextBtn) selImgTextBtn.addEventListener('click', () => {
+            const entry = getSelTiles()[0];
+            if (!entry) return;
+            if (!entry.box.overlayText) {
+              entry.box.overlayText = {
+                heading: '',
+                headingStyle: 'serif',
+                headingSize: 22,
+                headingDivider: false,
+                text: '',
+                fontSize: 18,
+                fontStyle: 'sans',
+                textAlign: 'center',
+                color: '#FFFFFF'
+              };
+            }
+            openCanvasElementEditor({ ...entry.box.overlayText, type: 'text', _isImgOverlay: true, _targetBox: entry.box }, folderId, container, statsEl);
+          });
+
+          const layerUpBtn = document.getElementById('canvasLayerUpBtn');
+          if (layerUpBtn) layerUpBtn.addEventListener('click', () => stepLayerOrder(1));
+
+          const layerDownBtn = document.getElementById('canvasLayerDownBtn');
+          if (layerDownBtn) layerDownBtn.addEventListener('click', () => stepLayerOrder(-1));
         }
+
+        function updateCanvasSelectionUI() {
+          stage.querySelectorAll('.canvas-item').forEach((el) => {
+            el.classList.toggle('selected', state.selectedCanvasIds.has(el.getAttribute('data-canvas-id')));
+          });
+          const bar = document.getElementById('canvasSelectionBar');
+          if (bar) {
+            const selList = getSelectedList();
+            bar.style.display = selList.length === 0 ? 'none' : '';
+            bar.innerHTML = buildSelectionBarHtml(selList);
+            bindSelectionBarEvents();
+          }
+          updatePaletteBar();
+        }
+        bindSelectionBarEvents();
 
         document.getElementById('canvasUndoBtn').addEventListener('click', () => {
           if (undoCanvasAction(folderId)) renderCanvasView(container, statsEl, folderId);
@@ -951,12 +1258,8 @@
 
         document.getElementById('canvasSelectAllBtn').addEventListener('click', () => {
           state.selectedCanvasIds = new Set(getAllBoxEntries().map((e) => e.obj.id));
-          renderCanvasView(container, statsEl, folderId);
-        });
-        const deselectAllBtn = document.getElementById('canvasDeselectAllBtn');
-        if (deselectAllBtn) deselectAllBtn.addEventListener('click', () => {
-          state.selectedCanvasIds.clear();
-          renderCanvasView(container, statsEl, folderId);
+          if (window.closeAllAppPopovers) window.closeAllAppPopovers();
+          updateCanvasSelectionUI();
         });
 
         if (!window._canvasSelectAllKeyBound) {
@@ -977,282 +1280,6 @@
             }
           });
         }
-
-        const selRemoveBgBtn = document.getElementById('selRemoveBgBtn');
-        if (selRemoveBgBtn) selRemoveBgBtn.addEventListener('click', () => {
-          const selItems = visualItems.filter((it) => state.selectedCanvasIds.has(it.id));
-          const allRemoved = selItems.every((it) => !!it.canvas.removeWhiteBg);
-          selItems.forEach((it) => { it.canvas.removeWhiteBg = !allRemoved; });
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        const selBgTol = document.getElementById('selBgTolerance');
-        if (selBgTol) {
-          selBgTol.addEventListener('input', () => {
-            const tol = Math.max(1, Math.min(60, Number(selBgTol.value) || 8));
-            selBgTol.title = `Weiß-Toleranz: ${tol}`;
-            visualItems.forEach((it) => {
-              if (!state.selectedCanvasIds.has(it.id) || !it.canvas.removeWhiteBg) return;
-              it.canvas.bgTolerance = tol;
-              const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
-              if (imgEl && imgEl.dataset.origSrc) {
-                const tmp = new Image();
-                tmp.onload = () => {
-                  tmp.dataset.origSrc = imgEl.dataset.origSrc;
-                  imgEl.src = createCutoutDataUrl(tmp, tol);
-                };
-                tmp.src = imgEl.dataset.origSrc;
-              }
-            });
-          });
-          selBgTol.addEventListener('change', () => scheduleBoardSave(folderId));
-        }
-
-        const getSelTiles = () => getAllBoxEntries().filter((e) => state.selectedCanvasIds.has(e.obj.id) && (e.kind === 'item' || e.obj.type === 'placeholder'));
-
-        document.querySelectorAll('#canvasSelectionBar [data-sel-shape]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const shape = btn.getAttribute('data-sel-shape');
-            for (const entry of getSelTiles()) {
-              entry.box.shape = shape;
-              if (shape === 'circle' || shape === 'quartercircle') {
-                const size = Math.min(entry.box.w || 200, entry.box.h || 200);
-                entry.box.w = size;
-                entry.box.h = size;
-              } else if (shape === 'semicircle') {
-                const a = ((Number(entry.box.shapeAngle) || 0) % 360 + 360) % 360;
-                if (a === 90 || a === 270) {
-                  const baseH = Math.max(120, entry.box.h || 200);
-                  entry.box.h = baseH;
-                  entry.box.w = Math.max(60, Math.round(baseH / 2));
-                } else {
-                  const baseW = Math.max(120, entry.box.w || 220);
-                  entry.box.w = baseW;
-                  entry.box.h = Math.max(60, Math.round(baseW / 2));
-                }
-              }
-            }
-            scheduleBoardSave(folderId);
-            renderCanvasView(container, statsEl, folderId);
-          });
-        });
-
-        const selFrameBtn = document.getElementById('selFrameToggleBtn');
-        if (selFrameBtn) selFrameBtn.addEventListener('click', () => {
-          const selTiles = getSelTiles();
-          const allFramed = selTiles.every((e) => !!(e.box.frameColor || e.box.frame === 'white'));
-          selTiles.forEach((e) => {
-            e.box.frameColor = allFramed ? '' : '#FFFFFF';
-            delete e.box.frame;
-          });
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        bindHexColorPair(
-          document.getElementById('selFrameColorInput'),
-          document.getElementById('selFrameColorHex'),
-          (col) => {
-            getSelTiles().forEach((e) => {
-              e.box.frameColor = col;
-              delete e.box.frame;
-              const fw = Math.max(1, Number(e.box.frameWidth) || 6);
-              const el = stage.querySelector(`.canvas-item[data-canvas-id="${e.obj.id}"]`);
-              if (el) el.style.border = `${fw}px solid ${col}`;
-            });
-            scheduleBoardSave(folderId);
-          }
-        );
-
-        const selFrameWidthInp = document.getElementById('selFrameWidthInput');
-        if (selFrameWidthInp) {
-          selFrameWidthInp.addEventListener('input', () => {
-            const fw = Math.max(1, Math.min(24, Number(selFrameWidthInp.value) || 6));
-            getSelTiles().forEach((e) => {
-              e.box.frameWidth = fw;
-              if (!e.box.frameColor && e.box.frame !== 'white') e.box.frameColor = '#FFFFFF';
-              const fCol = e.box.frameColor || '#FFFFFF';
-              const el = stage.querySelector(`.canvas-item[data-canvas-id="${e.obj.id}"]`);
-              if (el) el.style.border = `${fw}px solid ${fCol}`;
-            });
-          });
-          selFrameWidthInp.addEventListener('change', () => scheduleBoardSave(folderId));
-        }
-
-        const selShadowBtn = document.getElementById('selShadowToggleBtn');
-        if (selShadowBtn) selShadowBtn.addEventListener('click', () => {
-          const selTiles = getSelTiles();
-          const allOn = selTiles.every((e) => e.box.shadow !== false);
-          selTiles.forEach((e) => { e.box.shadow = !allOn; });
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        const selResetBtn = document.getElementById('selResetBtn');
-        if (selResetBtn) selResetBtn.addEventListener('click', () => {
-          for (const it of visualItems) {
-            if (!state.selectedCanvasIds.has(it.id)) continue;
-            it.canvas.shape = 'rect';
-            it.canvas.frameColor = '';
-            delete it.canvas.frame;
-            delete it.canvas.frameWidth;
-            delete it.canvas.shadow;
-            delete it.canvas.fitMode;
-            delete it.canvas.cropX;
-            delete it.canvas.cropY;
-            delete it.canvas.cropZoom;
-            delete it.canvas.removeWhiteBg;
-            const imgEl = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
-            if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
-              it.canvas.h = Math.max(60, Math.round(it.canvas.w * (imgEl.naturalHeight / imgEl.naturalWidth)));
-            }
-          }
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        function applyCropToSelected() {
-          const cx = Number(document.getElementById('selCropX')?.value ?? 50);
-          const cy = Number(document.getElementById('selCropY')?.value ?? 50);
-          const cz = Number(document.getElementById('selCropZoom')?.value ?? 1);
-          visualItems.forEach((it) => {
-            if (!state.selectedCanvasIds.has(it.id)) return;
-            it.canvas.cropX = cx;
-            it.canvas.cropY = cy;
-            it.canvas.cropZoom = cz;
-            const img = stage.querySelector(`.canvas-item[data-canvas-id="${it.id}"] img`);
-            if (img) {
-              img.style.objectPosition = `${cx}% ${cy}%`;
-              img.style.transform = `scale(${cz})`;
-              img.style.transformOrigin = `${cx}% ${cy}%`;
-            }
-          });
-        }
-        const selCropBtn = document.getElementById('selCropMenuBtn');
-        const selCropPop = document.getElementById('selCropPopover');
-        if (selCropBtn && selCropPop) {
-          selCropBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (window.closeAllAppPopovers) window.closeAllAppPopovers('selCropPopover');
-            selCropPop.classList.toggle('hidden');
-          });
-          selCropPop.addEventListener('click', (e) => e.stopPropagation());
-        }
-
-        ['selCropX', 'selCropY', 'selCropZoom'].forEach((cid) => {
-          const inp = document.getElementById(cid);
-          if (!inp) return;
-          inp.addEventListener('input', applyCropToSelected);
-          inp.addEventListener('change', () => scheduleBoardSave(folderId));
-        });
-
-        const selEditElBtn = document.getElementById('selEditElBtn');
-        if (selEditElBtn) selEditElBtn.addEventListener('click', () => {
-          const el = canvasElements.find((e) => state.selectedCanvasIds.has(e.id));
-          if (el) openCanvasElementEditor(el, folderId, container, statsEl);
-        });
-
-        const selMoveInvBtn = document.getElementById('selMoveToInvBtn');
-        if (selMoveInvBtn) selMoveInvBtn.addEventListener('click', () => {
-          bulkMoveItemsToInventory(folderId, state.selectedCanvasIds, 'inventory');
-        });
-        const selMoveRecBtn = document.getElementById('selMoveToRecBtn');
-        if (selMoveRecBtn) selMoveRecBtn.addEventListener('click', () => {
-          bulkMoveItemsToInventory(folderId, state.selectedCanvasIds, 'recipes');
-        });
-
-        const selRemoveBtn = document.getElementById('selRemoveCanvasBtn');
-        if (selRemoveBtn) selRemoveBtn.addEventListener('click', () => {
-          pushCanvasUndo(folderId);
-          visualItems.forEach((it) => { if (state.selectedCanvasIds.has(it.id)) it.canvasHidden = true; });
-          content.board.canvasElements = canvasElements.filter((el) => !state.selectedCanvasIds.has(el.id));
-          state.selectedCanvasIds.clear();
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        function stepLayerOrder(dir) {
-          if (state.selectedCanvasIds.size === 0) return;
-          pushCanvasUndo(folderId);
-          const sorted = getAllBoxEntries().sort((a, b) => (a.box.z || 1) - (b.box.z || 1));
-          sorted.forEach((e, idx) => { e.box.z = idx + 1; });
-          if (dir > 0) {
-            for (let i = sorted.length - 2; i >= 0; i--) {
-              if (state.selectedCanvasIds.has(sorted[i].obj.id) && !state.selectedCanvasIds.has(sorted[i + 1].obj.id)) {
-                const tmp = sorted[i].box.z;
-                sorted[i].box.z = sorted[i + 1].box.z;
-                sorted[i + 1].box.z = tmp;
-                [sorted[i], sorted[i + 1]] = [sorted[i + 1], sorted[i]];
-              }
-            }
-          } else {
-            for (let i = 1; i < sorted.length; i++) {
-              if (state.selectedCanvasIds.has(sorted[i].obj.id) && !state.selectedCanvasIds.has(sorted[i - 1].obj.id)) {
-                const tmp = sorted[i].box.z;
-                sorted[i].box.z = sorted[i - 1].box.z;
-                sorted[i - 1].box.z = tmp;
-                [sorted[i], sorted[i - 1]] = [sorted[i - 1], sorted[i]];
-              }
-            }
-          }
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        }
-
-        const selAssignPhBtn = document.getElementById('selAssignPlaceholderBtn');
-        if (selAssignPhBtn) selAssignPhBtn.addEventListener('click', () => {
-          const ph = canvasElements.find((e) => e.type === 'placeholder' && state.selectedCanvasIds.has(e.id));
-          if (ph) openPlaceholderPickerModal(ph, folderId, container, statsEl);
-        });
-
-        const selRotateBtn = document.getElementById('selRotateShapeBtn');
-        if (selRotateBtn) selRotateBtn.addEventListener('click', () => {
-          pushCanvasUndo(folderId);
-          getSelTiles().forEach((e) => {
-            e.box.shapeAngle = ((Number(e.box.shapeAngle) || 0) + 90) % 360;
-            if (e.box.shape === 'semicircle') {
-              const oldW = e.box.w;
-              e.box.w = e.box.h;
-              e.box.h = oldW;
-            }
-          });
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        const selRadiusInp = document.getElementById('selRadiusInput');
-        if (selRadiusInp) {
-          selRadiusInp.addEventListener('input', () => {
-            const rad = Math.max(2, Math.min(140, Number(selRadiusInp.value) || 14));
-            getSelTiles().forEach((e) => {
-              e.box.borderRadius = rad;
-              const el = stage.querySelector(`.canvas-item[data-canvas-id="${e.obj.id}"]`);
-              if (el) el.style.borderRadius = `${rad}px`;
-            });
-          });
-          selRadiusInp.addEventListener('change', () => scheduleBoardSave(folderId));
-        }
-
-        const selImgTextBtn = document.getElementById('selImgTextBtn');
-        if (selImgTextBtn) selImgTextBtn.addEventListener('click', () => {
-          const entry = getSelTiles()[0];
-          if (!entry) return;
-          if (!entry.box.overlayText) {
-            entry.box.overlayText = {
-              heading: '',
-              headingStyle: 'serif',
-              headingSize: 22,
-              headingDivider: false,
-              text: '',
-              fontSize: 18,
-              fontStyle: 'sans',
-              textAlign: 'center',
-              color: '#FFFFFF'
-            };
-          }
-          openCanvasElementEditor({ ...entry.box.overlayText, type: 'text', _isImgOverlay: true, _targetBox: entry.box }, folderId, container, statsEl);
-        });
 
         const boardPresetSel = document.getElementById('canvasBoardPresetSelect');
         if (boardPresetSel) boardPresetSel.addEventListener('change', (e) => {
@@ -1282,12 +1309,6 @@
           saveCanvasSetting({ boardWidth: 0, boardHeight: 0 });
           renderCanvasView(container, statsEl, folderId);
         });
-
-        const layerUpBtn = document.getElementById('canvasLayerUpBtn');
-        if (layerUpBtn) layerUpBtn.addEventListener('click', () => stepLayerOrder(1));
-
-        const layerDownBtn = document.getElementById('canvasLayerDownBtn');
-        if (layerDownBtn) layerDownBtn.addEventListener('click', () => stepLayerOrder(-1));
 
         document.querySelectorAll('[data-bg-preset]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1535,7 +1556,7 @@
           updatePaletteBar();
 
           if (state.canvasLocked) {
-            if (selectionChanged) renderCanvasView(container, statsEl, folderId);
+            if (selectionChanged) updateCanvasSelectionUI();
             return;
           }
 
@@ -1598,11 +1619,11 @@
         viewport.addEventListener('pointerup', () => {
           if (activeAction) {
             if (activeAction.type === 'pan' && activeAction.selectionCleared) {
-              renderCanvasView(container, statsEl, folderId);
+              updateCanvasSelectionUI();
             } else if (activeAction.type === 'drag' || activeAction.type === 'resize') {
               if (activeAction.moved) scheduleBoardSave(folderId);
               else if (activeAction.undoPushed) getCanvasUndoStack(folderId).pop();
-              if (activeAction.selectionChanged) renderCanvasView(container, statsEl, folderId);
+              if (activeAction.selectionChanged) updateCanvasSelectionUI();
             }
           }
           activeAction = null;
@@ -2724,11 +2745,7 @@ Antworte ausschließlich als JSON.`;
         `;
 
         // Drive-Bild für Grundriss nachladen
-        container.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
-          const fId = imgEl.getAttribute('data-drive-img');
-          if (!fId || state.mode !== 'drive') return;
-          try { imgEl.src = await DriveAdapter.fetchBlobUrl(fId); } catch (e) { console.warn(e); }
-        });
+        hydrateDriveImages(container, { lazy: false });
 
         // Events: Bearbeiten-Modus, Gemini-Import, Pipette
         document.getElementById('toggleHomeEditBtn').addEventListener('click', () => {

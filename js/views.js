@@ -1246,9 +1246,9 @@
             <div class="item-thumb" data-open-item="${item.id}">
               <input type="checkbox" class="item-select-cb" data-select-item="${item.id}" ${isBulkSel ? 'checked' : ''} title="Auswählen" />
               ${thumbSrc
-                ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" />`
+                ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
                 : (item.driveFileId
-                    ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" />`
+                    ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
                     : `<div class="doc-icon-box"><span>🔗</span><span class="doc-icon-label">Web-Link</span></div>`)
               }
               <span class="item-type-badge">${badge}</span>
@@ -1331,17 +1331,8 @@
       }
 
       function bindGalleryItemEvents(container, folderId) {
-        // Drive-Bilder CORS-frei über alt=media -> Blob -> ObjectURL nachladen
-        container.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
-          const fileId = imgEl.getAttribute('data-drive-img');
-          if (!fileId || state.mode !== 'drive') return;
-          try {
-            const url = await DriveAdapter.fetchBlobUrl(fileId);
-            imgEl.src = url;
-          } catch (e) {
-            console.warn('Bild konnte nicht geladen werden:', fileId, e);
-          }
-        });
+        // Drive-Bilder CORS-frei über alt=media -> Blob -> ObjectURL nachladen (Lazy-Loading für lange Listen)
+        hydrateDriveImages(container, { lazy: true });
 
         container.querySelectorAll('[data-rename-doc]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -2691,9 +2682,9 @@
               <div class="inv-picker-card ${isSel ? 'selected' : ''}" data-inv-pick="${escapeHtml(key)}">
                 <div class="inv-picker-thumb">
                   ${src
-                    ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" />`
+                    ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
                     : (item.driveFileId
-                        ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" />`
+                        ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
                         : `<span style="font-size:1.8rem;">🔗</span>`)}
                 </div>
                 <div style="padding:8px; font-size:0.78rem;">
@@ -2704,11 +2695,7 @@
             `;
           }).join('');
 
-          grid.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
-            const fileId = imgEl.getAttribute('data-drive-img');
-            if (!fileId || state.mode !== 'drive') return;
-            try { imgEl.src = await DriveAdapter.fetchBlobUrl(fileId); } catch (e) {}
-          });
+          hydrateDriveImages(grid, { lazy: true });
 
           grid.querySelectorAll('[data-inv-pick]').forEach((card) => {
             card.addEventListener('click', () => {
@@ -3235,20 +3222,40 @@
       (function bindTopbarStickyHeight() {
         const topbarEl = document.querySelector('.topbar');
         const viewCont = document.getElementById('viewContainer');
-        const update = () => {
+        const lastHeights = { topbar: -1, gallery: -1, canvas: -1 };
+        let rafPending = false;
+        const measure = () => {
+          rafPending = false;
           if (topbarEl) {
-            document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(topbarEl.getBoundingClientRect().height)}px`);
+            const h = Math.ceil(topbarEl.getBoundingClientRect().height);
+            if (h !== lastHeights.topbar) {
+              lastHeights.topbar = h;
+              document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+            }
           }
           const gTb = document.querySelector('.gallery-toolbar');
           if (gTb) {
-            document.documentElement.style.setProperty('--gallery-tb-h', `${Math.ceil(gTb.getBoundingClientRect().height)}px`);
+            const h = Math.ceil(gTb.getBoundingClientRect().height);
+            if (h !== lastHeights.gallery) {
+              lastHeights.gallery = h;
+              document.documentElement.style.setProperty('--gallery-tb-h', `${h}px`);
+            }
           }
           const cTb = document.querySelector('.canvas-toolbar');
           if (cTb) {
-            document.documentElement.style.setProperty('--canvas-tb-h', `${Math.ceil(cTb.getBoundingClientRect().height)}px`);
+            const h = Math.ceil(cTb.getBoundingClientRect().height);
+            if (h !== lastHeights.canvas) {
+              lastHeights.canvas = h;
+              document.documentElement.style.setProperty('--canvas-tb-h', `${h}px`);
+            }
           }
         };
-        update();
+        const update = () => {
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(measure);
+        };
+        measure();
         if (typeof ResizeObserver !== 'undefined') {
           const ro = new ResizeObserver(update);
           if (topbarEl) ro.observe(topbarEl);
@@ -3323,8 +3330,11 @@
       }
 
       async function ensureFoldersLoaded(folderIds) {
-        for (const fId of folderIds) {
-          if (state.folderContents[fId]) continue;
+        const missingIds = folderIds.filter((fId) => fId && !state.folderContents[fId]);
+        if (missingIds.length === 0) return;
+
+        const loadOne = async (fId) => {
+          if (state.folderContents[fId]) return;
           if (state.mode === 'demo') {
             const demo = DemoAdapter.load();
             const f = demo.folders.find((x) => x.id === fId);
@@ -3350,7 +3360,22 @@
               console.warn('Unterordner konnte nicht geladen werden:', fId, e);
             }
           }
+        };
+
+        if (state.mode === 'demo') {
+          missingIds.forEach(loadOne);
+          return;
         }
+
+        const concurrency = Math.min(5, missingIds.length);
+        let cursor = 0;
+        const workers = Array.from({ length: concurrency }, async () => {
+          while (cursor < missingIds.length) {
+            const id = missingIds[cursor++];
+            await loadOne(id);
+          }
+        });
+        await Promise.all(workers);
       }
 
       function collectPlanningData(folderId, includeSubfolders) {
@@ -3770,11 +3795,7 @@
           </section>
         `;
 
-        container.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
-          const fId = imgEl.getAttribute('data-drive-img');
-          if (!fId || state.mode !== 'drive') return;
-          try { imgEl.src = await DriveAdapter.fetchBlobUrl(fId); } catch (e) { console.warn(e); }
-        });
+        hydrateDriveImages(container, { lazy: true });
 
         document.getElementById('budgetLimitInput').addEventListener('change', (e) => {
           budget.limit = Math.max(0, parseFloat(e.target.value) || 0);
@@ -3810,7 +3831,7 @@
         return `
           <div class="shop-row" data-shop-kind="${entry.kind}" data-shop-id="${entry.id}" data-shop-folder="${entry.folderId}">
             ${entry.thumbUrl || entry.driveFileId
-              ? `<img class="shop-thumb" src="${escapeHtml(entry.thumbUrl)}" data-drive-img="${entry.driveFileId}" alt="" />`
+              ? `<img class="shop-thumb" src="${escapeHtml(entry.thumbUrl)}" data-drive-img="${entry.driveFileId}" alt="" loading="lazy" />`
               : '<div class="shop-thumb" style="display:flex; align-items:center; justify-content:center;">🛍️</div>'}
             <div style="flex:1; min-width:0;">
               <div style="font-size:0.88rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -3918,11 +3939,7 @@
                 : visibleRows.map((r) => renderShopRowHtml(r, true)).join('')}
             </div>
           `;
-          container.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
-            const fId = imgEl.getAttribute('data-drive-img');
-            if (!fId || state.mode !== 'drive') return;
-            try { imgEl.src = await DriveAdapter.fetchBlobUrl(fId); } catch (e) {}
-          });
+          hydrateDriveImages(container, { lazy: true });
           container.querySelectorAll('[data-gsfilter]').forEach((b) => {
             b.addEventListener('click', () => {
               state.shopFilter = b.getAttribute('data-gsfilter');

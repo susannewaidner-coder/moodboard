@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.0.102';
+      const APP_VERSION = 'v1.0.103';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -1107,5 +1107,88 @@
             state.resaveFolders.delete(folderId);
             saveBoardNow(folderId, forceOverwrite);
           }
+        }
+      }
+
+      /** Lädt Drive-Bilder (optional per IntersectionObserver verzögert) und ruft optionale Callbacks auf. */
+      function hydrateDriveImages(rootEl, opts = {}) {
+        if (!rootEl) return;
+        const { lazy = false, onLoaded = null, onAllDone = null } = opts;
+        const imgs = Array.from(rootEl.querySelectorAll('img[data-drive-img]'));
+        if (imgs.length === 0) {
+          if (onAllDone) onAllDone();
+          return;
+        }
+
+        let pending = 0;
+        const finishOne = () => {
+          pending = Math.max(0, pending - 1);
+          if (pending === 0 && onAllDone) onAllDone();
+        };
+
+        const loadDriveImg = async (imgEl, fileId) => {
+          if (!imgEl.isConnected) {
+            finishOne();
+            return;
+          }
+          try {
+            const url = await DriveAdapter.fetchBlobUrl(fileId);
+            if (!imgEl.isConnected) return;
+            if (onLoaded) {
+              if (imgEl.complete && imgEl.naturalWidth && imgEl.src === url) onLoaded(imgEl);
+              else imgEl.addEventListener('load', () => onLoaded(imgEl), { once: true });
+            }
+            imgEl.src = url;
+          } catch (e) {
+            console.warn('Bild konnte nicht geladen werden:', fileId, e);
+          } finally {
+            finishOne();
+          }
+        };
+
+        const eagerList = [];
+        const lazyList = [];
+        for (const imgEl of imgs) {
+          const fileId = imgEl.getAttribute('data-drive-img');
+          if (!fileId || state.mode !== 'drive') {
+            if (onLoaded) {
+              if (imgEl.complete && imgEl.naturalWidth) onLoaded(imgEl);
+              else imgEl.addEventListener('load', () => onLoaded(imgEl), { once: true });
+            }
+            continue;
+          }
+          if (lazy && typeof IntersectionObserver !== 'undefined') lazyList.push({ imgEl, fileId });
+          else eagerList.push({ imgEl, fileId });
+        }
+
+        if (eagerList.length > 0) {
+          pending = eagerList.length;
+          const concurrency = Math.min(6, eagerList.length);
+          let cursor = 0;
+          const runWorker = async () => {
+            while (cursor < eagerList.length) {
+              const item = eagerList[cursor++];
+              await loadDriveImg(item.imgEl, item.fileId);
+            }
+          };
+          for (let i = 0; i < concurrency; i++) runWorker();
+        } else if (onAllDone) {
+          onAllDone();
+        }
+
+        if (lazyList.length > 0) {
+          const io = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const imgEl = entry.target;
+              io.unobserve(imgEl);
+              const fileId = imgEl.getAttribute('data-drive-img');
+              if (fileId) {
+                pending++;
+                loadDriveImg(imgEl, fileId);
+              }
+            }
+          }, { rootMargin: '250px' });
+          lazyList.forEach(({ imgEl }) => io.observe(imgEl));
         }
       }
