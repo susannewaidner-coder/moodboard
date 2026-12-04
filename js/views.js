@@ -1170,9 +1170,11 @@
         const shopLabels = { idea: '💡 Idee', ordered: '📦 Bestellt', bought: '✅ Vorhanden' };
         const shopCardClass = `shop-${shopStatus}`;
         const priceVal = shop ? Number(shop.price || 0) : 0;
+        const qtyPrefix = (shop && Number(shop.quantity || 1) > 1) ? `${Number(shop.quantity)}× ` : '';
+        const shopPrefix = shop ? `🛒 ${qtyPrefix}` : '';
         const badgeText = priceVal > 0
-          ? `${shopLabels[shopStatus] || '💡 Idee'} · ${priceVal.toFixed(2)} €`
-          : (shopLabels[shopStatus] || '💡 Idee');
+          ? `${shopPrefix}${shopLabels[shopStatus] || '💡 Idee'} · ${priceVal.toFixed(2)} €`
+          : `${shopPrefix}${shopLabels[shopStatus] || '💡 Idee'}`;
         const linkUrl = item.url || item.sourceUrl || '';
 
         const isBulkSel = state.selectedGalleryIds.has(item.id);
@@ -1203,7 +1205,7 @@
               <div class="item-meta">
                 <span>${linkUrl ? `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener" style="font-size:0.75rem;">↗ Quelle</a>` : ''}</span>
                 <div class="item-actions">
-                  <button class="btn-icon" data-toggle-shop="${item.id}" type="button" title="Auf Einkaufsliste setzen/entfernen" style="${shop ? 'color:var(--accent-fir); font-weight:700;' : ''}">🛒</button>
+                  <button class="btn-icon" data-toggle-shop="${item.id}" type="button" title="${shop ? 'Auf der Einkaufsliste (klicken zum Entfernen)' : 'Auf Einkaufsliste setzen'}" style="${shop ? 'background:var(--accent-fir); color:#fff;' : ''}">🛒</button>
                   <button class="btn-icon" data-edit-item="${item.id}" type="button" title="Bearbeiten">✎</button>
                   <button class="btn-icon" data-item-menu="${item.id}" type="button" title="Weitere Aktionen">⋯</button>
                 </div>
