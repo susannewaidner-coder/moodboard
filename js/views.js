@@ -3436,13 +3436,13 @@
                 `).join('')}
               </div>
 
-              <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
-                <input id="newTodoText" class="form-control" type="text" placeholder="Neue Aufgabe…" style="flex:1; min-width:150px;" />
-                <input id="newTodoCat" class="form-control" list="todoCatDatalist" type="text" placeholder="Bereich/Kategorie" value="${state.todoFilter !== 'Alle' ? escapeHtml(state.todoFilter) : ''}" style="width:160px;" />
+              <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; align-items:stretch;">
+                <input id="newTodoText" class="form-control" type="text" placeholder="Neue Aufgabe eingeben…" style="flex:2 1 320px; min-width:260px; padding:9px 12px; font-size:0.92rem;" />
+                <input id="newTodoCat" class="form-control" list="todoCatDatalist" type="text" placeholder="Bereich/Kategorie" value="${state.todoFilter !== 'Alle' ? escapeHtml(state.todoFilter) : ''}" style="flex:0 1 175px; min-width:140px; padding:9px 10px; font-size:0.86rem;" />
                 <datalist id="todoCatDatalist">
                   ${catList.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
                 </datalist>
-                <button id="addTodoBtn" class="btn btn-primary btn-sm" type="button">＋</button>
+                <button id="addTodoBtn" class="btn btn-primary btn-sm" type="button" style="padding:0 14px; font-size:0.9rem;">＋ Hinzufügen</button>
               </div>
 
               ${visibleTodos.length === 0
