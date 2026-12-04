@@ -3368,31 +3368,7 @@
 
             ${visibleShop.length === 0
               ? '<p style="font-size:0.85rem; color:var(--text-muted); margin:0;">Noch keine Posten in dieser Ansicht. Klicke in der Galerie bei einem Bild/Bookmark auf „🛒“ oder füge oben einen Posten hinzu.</p>'
-              : visibleShop.map((entry) => `
-                <div class="shop-row" data-shop-kind="${entry.kind}" data-shop-id="${entry.id}" data-shop-folder="${entry.folderId}">
-                  ${entry.thumbUrl || entry.driveFileId
-                    ? `<img class="shop-thumb" src="${escapeHtml(entry.thumbUrl)}" data-drive-img="${entry.driveFileId}" alt="" />`
-                    : '<div class="shop-thumb" style="display:flex; align-items:center; justify-content:center;">🛍️</div>'}
-                  <div style="flex:1; min-width:0;">
-                    <div style="font-size:0.88rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                      ${escapeHtml(entry.title)}
-                      ${entry.url ? `<a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener" title="Shop-Link öffnen">↗</a>` : ''}
-                    </div>
-                    <div style="font-size:0.74rem; color:var(--text-muted);">
-                      ${entry.folderId !== folderId ? `📁 ${escapeHtml(entry.folderName)} · ` : ''}${(entry.price * entry.quantity).toFixed(2)} € gesamt
-                    </div>
-                  </div>
-                  <input class="form-control" data-shop-field="price" type="number" step="0.01" min="0" value="${entry.price}" style="width:74px; padding:4px 6px; font-size:0.8rem;" title="Einzelpreis (€)" />
-                  <input class="form-control" data-shop-field="quantity" type="number" min="1" value="${entry.quantity}" style="width:52px; padding:4px 6px; font-size:0.8rem;" title="Menge" />
-                  <select class="form-control" data-shop-field="status" style="width:94px; padding:4px 6px; font-size:0.8rem;">
-                    <option value="idea" ${entry.status === 'idea' ? 'selected' : ''}>Idee</option>
-                    <option value="ordered" ${entry.status === 'ordered' ? 'selected' : ''}>Bestellt</option>
-                    <option value="bought" ${entry.status === 'bought' ? 'selected' : ''}>Vorhanden</option>
-                  </select>
-                  <button class="btn-icon" data-edit-shop="1" type="button" title="Titel &amp; Link bearbeiten">✎</button>
-                  <button class="btn-icon" data-remove-shop="1" type="button" title="Von Einkaufsliste entfernen">✕</button>
-                </div>
-              `).join('')
+              : visibleShop.map((entry) => renderShopRowHtml(entry, entry.folderId !== folderId)).join('')
             }
           </section>
         `;
@@ -3430,6 +3406,38 @@
           renderPlanningView(container, statsEl, folderId, 'budget');
         });
 
+        bindShopRowEvents(container, shoppingEntries, () => renderPlanningView(container, statsEl, folderId, 'budget'));
+      }
+
+      function renderShopRowHtml(entry, showFolderLabel = true) {
+        return `
+          <div class="shop-row" data-shop-kind="${entry.kind}" data-shop-id="${entry.id}" data-shop-folder="${entry.folderId}">
+            ${entry.thumbUrl || entry.driveFileId
+              ? `<img class="shop-thumb" src="${escapeHtml(entry.thumbUrl)}" data-drive-img="${entry.driveFileId}" alt="" />`
+              : '<div class="shop-thumb" style="display:flex; align-items:center; justify-content:center;">🛍️</div>'}
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:0.88rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${escapeHtml(entry.title)}
+                ${entry.url ? `<a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener" title="Shop-Link öffnen">↗</a>` : ''}
+              </div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">
+                ${showFolderLabel ? `📁 ${escapeHtml(entry.folderName)} · ` : ''}${(entry.price * entry.quantity).toFixed(2)} € gesamt
+              </div>
+            </div>
+            <input class="form-control" data-shop-field="price" type="number" step="0.01" min="0" value="${entry.price}" style="width:74px; padding:4px 6px; font-size:0.8rem;" title="Einzelpreis (€)" />
+            <input class="form-control" data-shop-field="quantity" type="number" min="1" value="${entry.quantity}" style="width:52px; padding:4px 6px; font-size:0.8rem;" title="Menge" />
+            <select class="form-control" data-shop-field="status" style="width:94px; padding:4px 6px; font-size:0.8rem;">
+              <option value="idea" ${entry.status === 'idea' ? 'selected' : ''}>Idee</option>
+              <option value="ordered" ${entry.status === 'ordered' ? 'selected' : ''}>Bestellt</option>
+              <option value="bought" ${entry.status === 'bought' ? 'selected' : ''}>Vorhanden</option>
+            </select>
+            <button class="btn-icon" data-edit-shop="1" type="button" title="Bearbeiten">✎</button>
+            <button class="btn-icon" data-remove-shop="1" type="button" title="Von Einkaufsliste entfernen">✕</button>
+          </div>
+        `;
+      }
+
+      function bindShopRowEvents(container, shoppingEntries, onUpdate) {
         container.querySelectorAll('.shop-row').forEach((row) => {
           const kind = row.getAttribute('data-shop-kind');
           const id = row.getAttribute('data-shop-id');
@@ -3444,7 +3452,7 @@
               if (kind === 'item') entry.ref.shopping[field] = val;
               else entry.ref[field] = val;
               scheduleBoardSave(fId);
-              renderPlanningView(container, statsEl, folderId, 'budget');
+              onUpdate();
             });
           });
 
@@ -3460,7 +3468,7 @@
               entry.ref.title = res.title.trim();
               entry.ref.url = (res.url || '').trim();
               scheduleBoardSave(fId);
-              renderPlanningView(container, statsEl, folderId, 'budget');
+              onUpdate();
             }
           });
 
@@ -3472,7 +3480,7 @@
               fc.board.manualShoppingItems = fc.board.manualShoppingItems.filter((x) => x.id !== id);
             }
             scheduleBoardSave(fId);
-            renderPlanningView(container, statsEl, folderId, 'budget');
+            onUpdate();
           });
         });
       }
@@ -3490,26 +3498,41 @@
             const { shoppingEntries } = collectPlanningData(fId, false);
             rows.push(...shoppingEntries);
           }
-          const total = rows.reduce((s, r) => s + r.price * r.quantity, 0);
-          statsEl.textContent = `${rows.length} Posten · Gesamt: ${total.toFixed(2)} €`;
+          const curFilter = state.shopFilter || 'all';
+          const visibleRows = curFilter === 'all' ? rows : rows.filter((r) => r.status === curFilter);
+          const total = visibleRows.reduce((s, r) => s + r.price * r.quantity, 0);
+          statsEl.textContent = `${visibleRows.length} Posten · Gesamt: ${total.toFixed(2)} €`;
           if (rows.length === 0) {
             container.innerHTML = '<div class="phase-placeholder">Noch keine Einkaufsposten in den geladenen Ordnern.</div>';
             return;
           }
           container.innerHTML = `
+            <div class="gallery-toolbar" style="margin-bottom:10px;">
+              <div class="pill-group">
+                <button class="pill-btn ${curFilter === 'all' ? 'active' : ''}" data-gsfilter="all" type="button">Alle (${rows.length})</button>
+                <button class="pill-btn ${curFilter === 'idea' ? 'active' : ''}" data-gsfilter="idea" type="button">💡 Idee</button>
+                <button class="pill-btn ${curFilter === 'ordered' ? 'active' : ''}" data-gsfilter="ordered" type="button">📦 Bestellt</button>
+                <button class="pill-btn ${curFilter === 'bought' ? 'active' : ''}" data-gsfilter="bought" type="button">✅ Vorhanden</button>
+              </div>
+            </div>
             <div class="planning-card">
-              ${rows.map((r) => `
-                <div class="shop-row">
-                  <div style="flex:1;">
-                    <strong>${escapeHtml(r.title)}</strong>
-                    ${r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener">↗</a>` : ''}
-                    <div style="font-size:0.76rem; color:var(--text-muted);">📁 ${escapeHtml(r.folderName)} · Status: ${escapeHtml(r.status)}</div>
-                  </div>
-                  <div style="font-weight:600;">${(r.price * r.quantity).toFixed(2)} € (${r.quantity}×)</div>
-                </div>
-              `).join('')}
+              ${visibleRows.length === 0
+                ? '<p style="font-size:0.85rem; color:var(--text-muted); margin:0;">Keine Posten in diesem Filter.</p>'
+                : visibleRows.map((r) => renderShopRowHtml(r, true)).join('')}
             </div>
           `;
+          container.querySelectorAll('img[data-drive-img]').forEach(async (imgEl) => {
+            const fId = imgEl.getAttribute('data-drive-img');
+            if (!fId || state.mode !== 'drive') return;
+            try { imgEl.src = await DriveAdapter.fetchBlobUrl(fId); } catch (e) {}
+          });
+          container.querySelectorAll('[data-gsfilter]').forEach((b) => {
+            b.addEventListener('click', () => {
+              state.shopFilter = b.getAttribute('data-gsfilter');
+              renderGlobalQuickView(container, statsEl, 'shopping');
+            });
+          });
+          bindShopRowEvents(container, rows, () => renderGlobalQuickView(container, statsEl, 'shopping'));
         } else {
           const openTodos = [];
           for (const fId of allFolders) {
