@@ -1164,11 +1164,14 @@
 
         const docKey = 'doc:' + df.id;
         const isBulkSel = state.selectedGalleryIds.has(docKey);
+        const isPdf = df.mimeType.includes('pdf');
+        const cachedPdfThumb = isPdf ? state.objectUrls.get('pdfthumb:' + df.id) : '';
         return `
           <article class="item-card ${isBulkSel ? 'bulk-selected' : ''}" data-doc-id="${df.id}">
             <a class="item-thumb" data-doc-thumb="${df.id}" href="${escapeHtml(df.webViewLink || '#')}" target="_blank" rel="noopener" style="text-decoration:none;">
               <input type="checkbox" class="item-select-cb" data-select-doc="${df.id}" ${isBulkSel ? 'checked' : ''} title="Auswählen" />
-              <div class="doc-icon-box">
+              ${isPdf ? `<img data-pdf-thumb="${df.id}" src="${cachedPdfThumb ? escapeHtml(cachedPdfThumb) : ''}" alt="${escapeHtml(df.name)}" style="display:${cachedPdfThumb ? 'block' : 'none'}; width:100%; height:100%; object-fit:cover;" />` : ''}
+              <div class="doc-icon-box" style="${cachedPdfThumb ? 'display:none;' : ''}">
                 <span>${icon}</span>
                 <span class="doc-icon-label">${label}</span>
               </div>
@@ -1332,6 +1335,48 @@
             renderMainView();
           });
         });
+
+        const pdfThumbEls = Array.from(container.querySelectorAll('img[data-pdf-thumb]')).filter((el) => !el.getAttribute('src'));
+        if (pdfThumbEls.length > 0 && state.mode === 'drive') {
+          (async () => {
+            if (!window.pdfjsLib) {
+              await new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+                s.onload = resolve;
+                s.onerror = reject;
+                document.head.appendChild(s);
+              }).catch(() => {});
+              if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+              }
+            }
+            if (!window.pdfjsLib) return;
+            for (const imgEl of pdfThumbEls) {
+              const docId = imgEl.getAttribute('data-pdf-thumb');
+              if (!docId || !imgEl.isConnected) continue;
+              try {
+                const blobUrl = await DriveAdapter.fetchBlobUrl(docId);
+                if (!blobUrl) continue;
+                const pdf = await window.pdfjsLib.getDocument(blobUrl).promise;
+                const page = await pdf.getPage(1);
+                const vp = page.getViewport({ scale: 0.6 });
+                const c = document.createElement('canvas');
+                c.width = vp.width;
+                c.height = vp.height;
+                await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                const dataUrl = c.toDataURL('image/jpeg', 0.8);
+                state.objectUrls.set('pdfthumb:' + docId, dataUrl);
+                if (imgEl.isConnected) {
+                  imgEl.src = dataUrl;
+                  imgEl.style.display = 'block';
+                  const iconBox = imgEl.parentElement && imgEl.parentElement.querySelector('.doc-icon-box');
+                  if (iconBox) iconBox.style.display = 'none';
+                }
+              } catch (err) {}
+            }
+          })();
+        }
 
         container.querySelectorAll('[data-select-item]').forEach((cb) => {
           cb.addEventListener('click', (e) => e.stopPropagation());
@@ -1960,6 +2005,9 @@
       }
 
       async function uploadRaindropImageBlob(blob, filenameHint, rowId, targetFolderId, fc) {
+        if (blob.type === 'application/pdf' || /\.pdf$/i.test(filenameHint || '')) {
+          return { driveFileId: '', localDataUrl: '', isPdf: true };
+        }
         if (state.mode === 'demo') {
           const localDataUrl = await new Promise((resolve) => {
             const reader = new FileReader();
@@ -2054,13 +2102,50 @@
           const fc = state.folderContents[targetFolderId];
           const url = row.url || '';
           const coverUrl = unwrapRaindropCover(row.cover || '');
-          const isRaindropFile = /api\.raindrop\.io\/v2\/raindrop\/\d+\/file/i.test(url) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(url) || /wasabisys\.com\/cache\.raindrop\.io/i.test(url);
+          const localZipFile = findMatchingZipImage(row, coverUrl);
+          const isPdfFile = !!(localZipFile && (localZipFile.type === 'application/pdf' || /\.pdf$/i.test(localZipFile.name))) ||
+            /\.pdf(\?|$)/i.test(url) || /\.pdf$/i.test(row.title || '');
+          const isRaindropFile = !isPdfFile && (/api\.raindrop\.io\/v2\/raindrop\/\d+\/file/i.test(url) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(url) || /wasabisys\.com\/cache\.raindrop\.io/i.test(url));
           const fetchCandidates = isRaindropFile
             ? [url, coverUrl].filter(Boolean)
             : [coverUrl].filter(Boolean);
           const fallbackPreviewUrl = isRaindropFile ? (url || coverUrl) : (coverUrl || '');
 
-          const localZipFile = findMatchingZipImage(row, coverUrl);
+          if (isPdfFile && localZipFile && state.mode === 'drive') {
+            const pdfName = localZipFile.name || (row.title && /\.pdf$/i.test(row.title) ? row.title : `${row.title || 'Dokument'}.pdf`);
+            const alreadyPdf = (fc.driveFiles || []).find((df) => df.name === pdfName || (row.id && df.name.startsWith(`rd-${row.id}.`)));
+            if (!alreadyPdf) {
+              const upPdf = await DriveAdapter.uploadMultipart(targetFolderId, pdfName, 'application/pdf', localZipFile);
+              fc.driveFiles.push(upPdf);
+              driveSavedCount++;
+              importedCount++;
+            } else {
+              skippedCount++;
+            }
+            continue;
+          }
+
+          if (isPdfFile && !localZipFile && uploadImgs && url && !/^https?:\/\/(api|up)\.raindrop\.io\//i.test(url) && state.mode === 'drive') {
+            try {
+              const res = await fetch(url);
+              if (res.ok) {
+                const blob = await res.blob();
+                if (blob.type === 'application/pdf') {
+                  const pdfName = (row.title && /\.pdf$/i.test(row.title)) ? row.title : `${row.title || 'Dokument'}.pdf`;
+                  if (!(fc.driveFiles || []).some((df) => df.name === pdfName)) {
+                    const upPdf = await DriveAdapter.uploadMultipart(targetFolderId, pdfName, 'application/pdf', blob);
+                    fc.driveFiles.push(upPdf);
+                    driveSavedCount++;
+                    importedCount++;
+                  } else {
+                    skippedCount++;
+                  }
+                  continue;
+                }
+              }
+            } catch (e) {}
+          }
+
           const existingDriveImg = row.id ? (fc.driveFiles || []).find((df) => df.name.startsWith(`rd-${row.id}.`)) : null;
 
           const existingDup = (fc.board.items || []).find((it) =>
