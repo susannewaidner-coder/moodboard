@@ -1023,6 +1023,37 @@
         return arr;
       }
 
+      function getLinkedProjectsMap() {
+        const map = new Map();
+        for (const f of state.folders) {
+          if (isInventoryFolder(f.id) || isRecipesFolder(f.id)) continue;
+          const fc = state.folderContents[f.id];
+          if (!fc || !fc.board || !Array.isArray(fc.board.items)) continue;
+          for (const it of fc.board.items) {
+            if (it.type !== 'ref' || !it.refItemId) continue;
+            if (!map.has(it.refItemId)) map.set(it.refItemId, []);
+            const arr = map.get(it.refItemId);
+            if (!arr.some((p) => p.id === f.id)) arr.push({ id: f.id, name: f.name });
+          }
+        }
+        return map;
+      }
+
+      function ensureProjectFoldersLoadedForRefs() {
+        if (window._loadingProjectRefs) return;
+        const missing = state.folders
+          .filter((f) => !isInventoryFolder(f.id) && !isRecipesFolder(f.id) && !state.folderContents[f.id])
+          .map((f) => f.id);
+        if (missing.length === 0) return;
+        window._loadingProjectRefs = true;
+        ensureFoldersLoaded(missing).finally(() => {
+          window._loadingProjectRefs = false;
+          if (state.activeFolderId && (isInventoryFolder(state.activeFolderId) || isRecipesFolder(state.activeFolderId))) {
+            renderMainView();
+          }
+        });
+      }
+
       function renderGalleryView(container, statsEl, folderId) {
         if (state.searchScope === 'all' && (state.searchQuery.trim() || state.activeTagFilters.size > 0 || state.activeLocationFilters.size > 0)) {
           renderAllItemsGallery(container, statsEl);
@@ -1030,6 +1061,9 @@
         }
         const content = state.folderContents[folderId];
         const isInvFolder = isInventoryFolder(folderId);
+        const isRecFolder = isRecipesFolder(folderId);
+        if (isInvFolder || isRecFolder) ensureProjectFoldersLoadedForRefs();
+        const linkedMap = (isInvFolder || isRecFolder) ? getLinkedProjectsMap() : null;
         const resolvedItems = (content.board.items || []).map((it) => resolveBoardItem(it, folderId));
         const items = sortGalleryItems(resolvedItems.filter(matchesSearch));
         const docMetaMap = (content.board && content.board.docMeta) ? content.board.docMeta : {};
@@ -1085,7 +1119,7 @@
           </div>
 
           <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''}">
-            ${items.map((item) => renderItemCardHtml(item)).join('')}
+            ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
             ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
           </div>
         `;
@@ -1164,7 +1198,7 @@
         bindGalleryItemEvents(container, folderId);
       }
 
-      function renderItemCardHtml(item, folderLabel = '') {
+      function renderItemCardHtml(item, folderLabel = '', linkedProjects = []) {
         const badge = item.type === 'image' ? 'Bild' : 'Bookmark';
         const tagsHtml = (item.tags || []).map((t) => `<span class="item-tag-pill">#${escapeHtml(t)}</span>`).join('');
         const thumbSrc = item.localDataUrl || item.previewImageUrl || '';
@@ -1201,6 +1235,11 @@
                 <h3 class="item-title">${escapeHtml(item.title || 'Ohne Titel')}</h3>
                 ${item.note ? `<p class="item-note">${escapeHtml(item.note)}</p>` : ''}
                 ${folderLabel ? `<div style="font-size:0.72rem; color:var(--accent-oak); margin-top:3px;">📁 ${escapeHtml(folderLabel)}</div>` : ''}
+                ${linkedProjects.length > 0 ? (() => {
+                  const namesTitle = linkedProjects.map((p) => p.name).join(', ');
+                  const linkedText = linkedProjects.length === 1 ? `🔗 ${linkedProjects[0].name}` : `🔗 In ${linkedProjects.length} Projekten`;
+                  return `<div><button type="button" data-open-linked-projects="${item.id}" title="Verknüpft in: ${escapeHtml(namesTitle)}" style="background:none; border:none; padding:2px 0; font-size:0.74rem; color:var(--accent-oak); cursor:pointer; text-align:left; font-weight:500;">${escapeHtml(linkedText)}</button></div>`;
+                })() : ''}
                 ${item.location ? `<div><span class="item-loc-pill">📍 ${escapeHtml(item.location)}</span></div>` : ''}
                 ${missingDriveImg ? '<div><span class="item-no-drive-pill" title="Kein Bild in Google Drive gespeichert – über ✏️ Bearbeiten nachladbar">⚠️ Kein Drive-Bild</span></div>' : ''}
                 ${tagsHtml ? `<div class="item-tags">${tagsHtml}</div>` : ''}
@@ -1459,6 +1498,38 @@
               return;
             }
             openLightbox(item);
+          });
+        });
+
+        container.querySelectorAll('[data-open-linked-projects]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const itemId = btn.getAttribute('data-open-linked-projects');
+            const projects = getLinkedProjectsMap().get(itemId) || [];
+            if (projects.length === 0) return;
+            if (projects.length === 1) {
+              openFolder(projects[0].id);
+              return;
+            }
+            const old = document.getElementById('itemMenuPopover');
+            if (old) old.remove();
+            const rect = btn.getBoundingClientRect();
+            const menu = document.createElement('div');
+            menu.id = 'itemMenuPopover';
+            menu.className = 'tree-menu-popover';
+            menu.style.top = `${Math.min(window.innerHeight - 160, rect.bottom + 4)}px`;
+            menu.style.left = `${Math.max(10, Math.min(window.innerWidth - 210, rect.left))}px`;
+            menu.innerHTML = `<div style="padding:4px 8px; font-size:0.72rem; color:var(--text-muted); font-weight:600;">Verknüpft in Projekten:</div>` +
+              projects.map((p) => `<button class="tree-menu-item" data-jump-proj="${escapeHtml(p.id)}" type="button">📁 ${escapeHtml(p.name)}</button>`).join('');
+            menu.addEventListener('click', (ev) => ev.stopPropagation());
+            menu.querySelectorAll('[data-jump-proj]').forEach((pBtn) => {
+              pBtn.addEventListener('click', () => {
+                menu.remove();
+                openFolder(pBtn.getAttribute('data-jump-proj'));
+              });
+            });
+            document.body.appendChild(menu);
+            document.addEventListener('click', () => menu.remove(), { once: true });
           });
         });
 
@@ -1745,6 +1816,8 @@
         state.editingItem = { _isDriveDoc: true, _driveFile: df, _folderId: folderId };
         const banner = document.getElementById('itemRefInfoBanner');
         if (banner) { banner.classList.add('hidden'); banner.style.display = 'none'; }
+        const linkedBox = document.getElementById('itemLinkedProjectsBox');
+        if (linkedBox) { linkedBox.classList.add('hidden'); linkedBox.style.display = 'none'; linkedBox.innerHTML = ''; }
         document.getElementById('itemModalTitle').textContent = 'Dokument / PDF bearbeiten';
         document.getElementById('itemTitleInput').value = dm.title || df.name || '';
         document.getElementById('itemUrlInput').value = dm.url || '';
@@ -1786,6 +1859,30 @@
         if (banner) {
           banner.classList.toggle('hidden', !showRefBanner);
           banner.style.display = showRefBanner ? '' : 'none';
+        }
+        const linkedBox = document.getElementById('itemLinkedProjectsBox');
+        if (linkedBox) {
+          const isCentralOrig = item && item.type !== 'ref' && (isInventoryFolder(state.activeFolderId) || isRecipesFolder(state.activeFolderId));
+          if (isCentralOrig) {
+            const linked = getLinkedProjectsMap().get(item.id) || [];
+            linkedBox.classList.remove('hidden');
+            linkedBox.style.display = '';
+            linkedBox.innerHTML = linked.length === 0
+              ? '🔗 <strong>Verknüpfungen:</strong> Noch in keinem Projekt verknüpft.'
+              : `<div style="margin-bottom:4px;">🔗 <strong>Verknüpft in ${linked.length} ${linked.length === 1 ? 'Projekt' : 'Projekten'}:</strong></div><div style="display:flex; flex-wrap:wrap; gap:5px;">` +
+                linked.map((p) => `<button type="button" class="btn btn-sm" data-modal-jump-proj="${escapeHtml(p.id)}" style="padding:2px 8px; font-size:0.74rem;">📁 ${escapeHtml(p.name)}</button>`).join('') +
+                '</div>';
+            linkedBox.querySelectorAll('[data-modal-jump-proj]').forEach((b) => {
+              b.addEventListener('click', () => {
+                closeModal('itemModal');
+                openFolder(b.getAttribute('data-modal-jump-proj'));
+              });
+            });
+          } else {
+            linkedBox.classList.add('hidden');
+            linkedBox.style.display = 'none';
+            linkedBox.innerHTML = '';
+          }
         }
 
         const isBookmark = !dataItem || dataItem.type === 'bookmark';
