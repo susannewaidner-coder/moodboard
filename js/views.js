@@ -3370,9 +3370,7 @@
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
                 <h3 style="margin:0; font-size:1.05rem;">☑️ To-do-Liste</h3>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <button id="exportTodosGeminiBtn" class="btn btn-sm" type="button" title="To-do-Liste als JSON für Gemini exportieren">📤 Gemini-Export</button>
-                  <button id="importTodosGeminiBtn" class="btn btn-oak btn-sm" type="button" title="Von Gemini angepasste/erweiterte JSON-Datei importieren">📥 Gemini-Import</button>
-                  <input id="importTodosGeminiInput" type="file" accept=".json,application/json" style="display:none;" />
+                  <button id="openTodoGeminiModalBtn" class="btn btn-oak btn-sm" type="button" title="To-dos für Gemini kopieren oder Gemini-Antwort einfügen">🤖 Gemini Export / Import</button>
                   <span style="font-size:0.8rem; color:var(--text-muted); margin-left:4px;">${doneTodos} / ${todoEntries.length} (${todoPct} %)</span>
                 </div>
               </div>
@@ -3458,7 +3456,7 @@
             renderPlanningView(container, statsEl, folderId, 'todos');
           });
 
-          document.getElementById('exportTodosGeminiBtn').addEventListener('click', () => {
+          document.getElementById('openTodoGeminiModalBtn').addEventListener('click', () => {
             const folderObj = state.folders.find((f) => f.id === folderId);
             const projName = folderObj ? folderObj.name : 'Projekt';
             const payload = {
@@ -3472,62 +3470,64 @@
                 done: !!t.ref.done
               }))
             };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `${projName.replace(/[^a-z0-9äöüß_-]/gi, '_')}-todos.json`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-          });
+            const expArea = document.getElementById('todoGeminiExportText');
+            const impArea = document.getElementById('todoGeminiImportText');
+            if (expArea) expArea.value = JSON.stringify(payload, null, 2);
+            if (impArea) impArea.value = '';
 
-          const impTodoBtn = document.getElementById('importTodosGeminiBtn');
-          const impTodoInp = document.getElementById('importTodosGeminiInput');
-          impTodoBtn.addEventListener('click', () => impTodoInp.click());
-          impTodoInp.addEventListener('change', async (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            try {
-              const raw = (await file.text()).trim().replace(/^```json\s*/i, '').replace(/```$/, '').trim();
-              const parsed = JSON.parse(raw);
-              const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.todos) ? parsed.todos : null);
-              if (!list) {
-                await uiAlert('Die Datei enthält kein gültiges "todos"-Array.', 'Import-Fehler');
-                return;
-              }
-              const byId = new Map(todoEntries.map((t) => [t.ref.id, t]));
-              const touched = new Set();
-              let addedCount = 0;
-              let updatedCount = 0;
-              for (const row of list) {
-                const text = String(row && row.text ? row.text : '').trim();
-                if (!text) continue;
-                const category = String((row && row.category) || 'Allgemein').trim() || 'Allgemein';
-                const done = !!(row && row.done);
-                if (row.id && byId.has(row.id)) {
-                  const ex = byId.get(row.id);
-                  ex.ref.text = text;
-                  ex.ref.category = category;
-                  ex.ref.done = done;
-                  touched.add(ex.folderId);
-                  updatedCount++;
-                } else {
-                  const subTarget = subfolderByName.get(category.toLowerCase());
-                  const targetFId = subTarget ? subTarget.id : folderId;
-                  const targetFc = state.folderContents[targetFId] || content;
-                  if (!Array.isArray(targetFc.board.todos)) targetFc.board.todos = [];
-                  targetFc.board.todos.push({ id: uid('t'), text, done, category });
-                  touched.add(targetFId);
-                  addedCount++;
+            document.getElementById('copyTodoGeminiBtn').onclick = () => {
+              if (navigator.clipboard && expArea) navigator.clipboard.writeText(expArea.value);
+              showSyncStatus('To-do-JSON für Gemini kopiert!', true);
+              setTimeout(() => showSyncStatus('', false), 1800);
+            };
+
+            document.getElementById('applyTodoGeminiBtn').onclick = async () => {
+              const rawInput = (impArea ? impArea.value : '').trim();
+              if (!rawInput) return;
+              try {
+                const clean = rawInput.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+                const parsed = JSON.parse(clean);
+                const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.todos) ? parsed.todos : null);
+                if (!list) {
+                  await uiAlert('Der Text enthält kein gültiges "todos"-Array.', 'Import-Fehler');
+                  return;
                 }
+                const byId = new Map(todoEntries.map((t) => [t.ref.id, t]));
+                const touched = new Set();
+                let addedCount = 0;
+                let updatedCount = 0;
+                for (const row of list) {
+                  const text = String(row && row.text ? row.text : '').trim();
+                  if (!text) continue;
+                  const category = String((row && row.category) || 'Allgemein').trim() || 'Allgemein';
+                  const done = !!(row && row.done);
+                  if (row.id && byId.has(row.id)) {
+                    const ex = byId.get(row.id);
+                    ex.ref.text = text;
+                    ex.ref.category = category;
+                    ex.ref.done = done;
+                    touched.add(ex.folderId);
+                    updatedCount++;
+                  } else {
+                    const subTarget = subfolderByName.get(category.toLowerCase());
+                    const targetFId = subTarget ? subTarget.id : folderId;
+                    const targetFc = state.folderContents[targetFId] || content;
+                    if (!Array.isArray(targetFc.board.todos)) targetFc.board.todos = [];
+                    targetFc.board.todos.push({ id: uid('t'), text, done, category });
+                    touched.add(targetFId);
+                    addedCount++;
+                  }
+                }
+                for (const fId of touched) scheduleBoardSave(fId);
+                closeModal('todoGeminiModal');
+                renderPlanningView(container, statsEl, folderId, 'todos');
+                await uiAlert(`✅ Import abgeschlossen:\n• ${addedCount} neue Aufgabe(n) hinzugefügt\n• ${updatedCount} bestehende Aufgabe(n) aktualisiert`, 'Gemini To-do-Import');
+              } catch (err) {
+                await uiAlert('Ungültiges JSON: ' + err.message, 'Import-Fehler');
               }
-              for (const fId of touched) scheduleBoardSave(fId);
-              renderPlanningView(container, statsEl, folderId, 'todos');
-              await uiAlert(`✅ Import abgeschlossen:\n• ${addedCount} neue Aufgabe(n) hinzugefügt\n• ${updatedCount} bestehende Aufgabe(n) aktualisiert`, 'Gemini To-do-Import');
-            } catch (err) {
-              await uiAlert('Ungültige JSON-Datei: ' + err.message, 'Import-Fehler');
-            } finally {
-              impTodoInp.value = '';
-            }
+            };
+
+            openModal('todoGeminiModal');
           });
           container.querySelectorAll('.todo-row').forEach((row) => {
             const id = row.getAttribute('data-todo-id');
