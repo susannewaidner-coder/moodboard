@@ -1073,6 +1073,7 @@
                 ${!isInvFolder && !isRecipesFolder(folderId) ? `<button id="bulkMoveToInvBtn" class="btn btn-oak btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📦 Ins Inventar</button><button id="bulkMoveToRecBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🍳 In Rezepte</button>` : ''}
                 <button id="bulkMoveFolderBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📁 Verschieben</button>
                 <button id="bulkSetLocBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>📍 Lagerort</button>
+                <button id="bulkSetStatusBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🏷️ Status</button>
                 <button id="bulkToggleCanvasBtn" class="btn btn-sm" type="button" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🎨 Moodboard an/aus</button>
                 <button id="bulkDeleteBtn" class="btn btn-sm" type="button" style="color:var(--danger); border-color:var(--danger);" ${state.selectedGalleryIds.size === 0 ? 'disabled' : ''}>🗑 Löschen</button>
               </div>
@@ -1114,6 +1115,8 @@
         if (bulkMoveFolder) bulkMoveFolder.addEventListener('click', () => bulkMoveItemsToFolder(folderId));
         const bulkLoc = document.getElementById('bulkSetLocBtn');
         if (bulkLoc) bulkLoc.addEventListener('click', () => bulkSetItemsLocation(folderId));
+        const bulkStatus = document.getElementById('bulkSetStatusBtn');
+        if (bulkStatus) bulkStatus.addEventListener('click', () => bulkSetItemsStatus(folderId));
         const bulkCanvas = document.getElementById('bulkToggleCanvasBtn');
         if (bulkCanvas) bulkCanvas.addEventListener('click', () => {
           const fc = state.folderContents[folderId];
@@ -2906,6 +2909,51 @@
             } catch (err) {
               await uiAlert('Fehler beim Verschieben: ' + err.message, 'Fehler');
             }
+          }
+        });
+      }
+
+      function bulkSetItemsStatus(folderId) {
+        const options = [
+          { value: 'status:idea', label: '💡 Status: Idee' },
+          { value: 'status:ordered', label: '📦 Status: Bestellt' },
+          { value: 'status:bought', label: '✅ Status: Vorhanden' },
+          { value: 'shop:on', label: '🛒 Auf Einkaufsliste setzen' },
+          { value: 'shop:off', label: '✕ Von Einkaufsliste entfernen' }
+        ];
+        openFolderSelectModal({
+          title: `Status für ${state.selectedGalleryIds.size} Element(e) ändern`,
+          desc: 'Wähle den neuen Status oder die Einkaufslisten-Aktion:',
+          options,
+          confirmText: 'Übernehmen',
+          onConfirm: (actionVal) => {
+            const fc = state.folderContents[folderId];
+            if (!fc) return;
+            const applyToShopping = (shopObj) => {
+              const s = shopObj || { enabled: false, price: 0, quantity: 1, status: 'idea' };
+              if (actionVal === 'status:idea') s.status = 'idea';
+              else if (actionVal === 'status:ordered') s.status = 'ordered';
+              else if (actionVal === 'status:bought') s.status = 'bought';
+              else if (actionVal === 'shop:on') s.enabled = true;
+              else if (actionVal === 'shop:off') s.enabled = false;
+              return s;
+            };
+            for (const raw of (fc.board.items || [])) {
+              if (!state.selectedGalleryIds.has(raw.id)) continue;
+              raw.shopping = applyToShopping(raw.shopping);
+            }
+            for (const selId of state.selectedGalleryIds) {
+              if (!selId.startsWith('doc:')) continue;
+              const docId = selId.slice(4);
+              if (!fc.board.docMeta) fc.board.docMeta = {};
+              const dm = fc.board.docMeta[docId] || {};
+              dm.shopping = applyToShopping(dm.shopping);
+              fc.board.docMeta[docId] = dm;
+            }
+            scheduleBoardSave(folderId);
+            state.selectedGalleryIds.clear();
+            state.gallerySelectMode = false;
+            renderMainView();
           }
         });
       }
