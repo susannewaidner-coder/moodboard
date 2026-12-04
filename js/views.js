@@ -807,6 +807,164 @@
         }
       }
 
+      function buildGalleryFilterControlsHtml(includeScopeSelect = false) {
+        const curScope = state.allItemsScope || 'all';
+        return `
+          <div class="pill-group">
+            <button class="pill-btn ${state.galleryMode === 'grid' ? 'active' : ''}" data-gmode="grid" type="button">Kacheln</button>
+            <button class="pill-btn ${state.galleryMode === 'list' ? 'active' : ''}" data-gmode="list" type="button">Liste</button>
+          </div>
+          ${includeScopeSelect ? `
+            <select id="allItemsScopeSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Bereich filtern">
+              <option value="all" ${curScope === 'all' ? 'selected' : ''}>Alle Bereiche</option>
+              <option value="projects" ${curScope === 'projects' ? 'selected' : ''}>📁 Nur Projekte</option>
+              <option value="inventory" ${curScope === 'inventory' ? 'selected' : ''}>📦 Nur Inventar</option>
+              <option value="recipes" ${curScope === 'recipes' ? 'selected' : ''}>🍳 Nur Rezepte</option>
+              <option value="noDriveImg" ${curScope === 'noDriveImg' ? 'selected' : ''}>⚠️ Ohne Drive-Bild</option>
+            </select>
+          ` : ''}
+          <div class="tag-filter-wrap">
+            <button id="toggleTagFilterBtn" class="btn btn-sm ${state.activeTagFilters.size > 0 ? 'btn-oak' : ''}" type="button">
+              🏷️ Tags${state.activeTagFilters.size > 0 ? ` (${state.activeTagFilters.size})` : ''} ▾
+            </button>
+            <div id="tagFilterPopover" class="tag-filter-popover ${state.tagDropdownOpen ? '' : 'hidden'}">
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px;">
+                <strong style="font-size:0.78rem;">Tags filtern</strong>
+                ${state.activeTagFilters.size > 0 ? '<button id="clearTagFiltersBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.72rem;" type="button">Zurücksetzen</button>' : ''}
+              </div>
+              ${state.globalTags.map((tag) => `
+                <label class="tag-filter-option">
+                  <input type="checkbox" data-tag-filter="${escapeHtml(tag)}" ${state.activeTagFilters.has(tag) ? 'checked' : ''} />
+                  <span>#${escapeHtml(tag)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="tag-filter-wrap">
+            <button id="toggleLocationFilterBtn" class="btn btn-sm ${state.activeLocationFilters.size > 0 ? 'btn-oak' : ''}" type="button">
+              📍 Lagerort${state.activeLocationFilters.size > 0 ? ` (${state.activeLocationFilters.size})` : ''} ▾
+            </button>
+            <div id="locationFilterPopover" class="tag-filter-popover ${state.locationDropdownOpen ? '' : 'hidden'}">
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px;">
+                <strong style="font-size:0.78rem;">Lagerort filtern</strong>
+                ${state.activeLocationFilters.size > 0 ? '<button id="clearLocationFiltersBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.72rem;" type="button">Zurücksetzen</button>' : ''}
+              </div>
+              ${state.globalLocations.map((loc) => `
+                <label class="tag-filter-option">
+                  <input type="checkbox" data-loc-filter="${escapeHtml(loc)}" ${state.activeLocationFilters.has(loc) ? 'checked' : ''} />
+                  <span>📍 ${escapeHtml(loc)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <select id="gallerySortSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Sortierung">
+            <option value="newest" ${state.gallerySort === 'newest' ? 'selected' : ''}>Sortierung: Standard</option>
+            <option value="title_asc" ${state.gallerySort === 'title_asc' ? 'selected' : ''}>Titel (A–Z)</option>
+            <option value="title_desc" ${state.gallerySort === 'title_desc' ? 'selected' : ''}>Titel (Z–A)</option>
+            <option value="price_asc" ${state.gallerySort === 'price_asc' ? 'selected' : ''}>Preis (aufsteigend)</option>
+            <option value="price_desc" ${state.gallerySort === 'price_desc' ? 'selected' : ''}>Preis (absteigend)</option>
+          </select>
+        `;
+      }
+
+      function buildActiveFilterChipsHtml() {
+        if (state.activeTagFilters.size === 0 && state.activeLocationFilters.size === 0) return '';
+        return `
+          <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
+            ${Array.from(state.activeTagFilters).map((t) => `
+              <button class="pill-btn active" data-remove-tag-chip="${escapeHtml(t)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">#${escapeHtml(t)} ✕</button>
+            `).join('')}
+            ${Array.from(state.activeLocationFilters).map((l) => `
+              <button class="pill-btn active" data-remove-loc-chip="${escapeHtml(l)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">📍 ${escapeHtml(l)} ✕</button>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      function bindGalleryFilterControls(container, onUpdate) {
+        const scopeSel = document.getElementById('allItemsScopeSelect');
+        if (scopeSel) {
+          scopeSel.addEventListener('change', (e) => {
+            state.allItemsScope = e.target.value;
+            onUpdate();
+          });
+        }
+        document.getElementById('gallerySortSelect').addEventListener('change', (e) => {
+          state.gallerySort = e.target.value;
+          onUpdate();
+        });
+        container.querySelectorAll('[data-gmode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.galleryMode = btn.getAttribute('data-gmode');
+            onUpdate();
+          });
+        });
+
+        const toggleFilterBtn = document.getElementById('toggleTagFilterBtn');
+        const popover = document.getElementById('tagFilterPopover');
+        toggleFilterBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.tagDropdownOpen = !state.tagDropdownOpen;
+          popover.classList.toggle('hidden', !state.tagDropdownOpen);
+        });
+        popover.addEventListener('click', (e) => e.stopPropagation());
+
+        const clearBtn = document.getElementById('clearTagFiltersBtn');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            state.activeTagFilters.clear();
+            onUpdate();
+          });
+        }
+        container.querySelectorAll('input[data-tag-filter]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const t = cb.getAttribute('data-tag-filter');
+            if (cb.checked) state.activeTagFilters.add(t);
+            else state.activeTagFilters.delete(t);
+            onUpdate();
+          });
+        });
+        container.querySelectorAll('[data-remove-tag-chip]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeTagFilters.delete(btn.getAttribute('data-remove-tag-chip'));
+            onUpdate();
+          });
+        });
+
+        const toggleLocBtn = document.getElementById('toggleLocationFilterBtn');
+        const locPopover = document.getElementById('locationFilterPopover');
+        toggleLocBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.locationDropdownOpen = !state.locationDropdownOpen;
+          locPopover.classList.toggle('hidden', !state.locationDropdownOpen);
+        });
+        locPopover.addEventListener('click', (e) => e.stopPropagation());
+
+        const clearLocBtn = document.getElementById('clearLocationFiltersBtn');
+        if (clearLocBtn) {
+          clearLocBtn.addEventListener('click', () => {
+            state.activeLocationFilters.clear();
+            onUpdate();
+          });
+        }
+        container.querySelectorAll('input[data-loc-filter]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const l = cb.getAttribute('data-loc-filter');
+            if (cb.checked) state.activeLocationFilters.add(l);
+            else state.activeLocationFilters.delete(l);
+            onUpdate();
+          });
+        });
+        container.querySelectorAll('[data-remove-loc-chip]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeLocationFilters.delete(btn.getAttribute('data-remove-loc-chip'));
+            onUpdate();
+          });
+        });
+      }
+
       function renderAllItemsGallery(container, statsEl) {
         if (!window._loadingAllFolders && state.folders.some((f) => !state.folderContents[f.id])) {
           window._loadingAllFolders = true;
@@ -815,22 +973,39 @@
             if (state.quickView === 'all' || state.searchScope === 'all') renderMainView();
           });
         }
+        const scope = state.allItemsScope || 'all';
         const allItems = [];
         for (const [fId, data] of Object.entries(state.folderContents)) {
+          if (scope === 'projects' && (isInventoryFolder(fId) || isRecipesFolder(fId))) continue;
+          if (scope === 'inventory' && !isInventoryFolder(fId)) continue;
+          if (scope === 'recipes' && !isRecipesFolder(fId)) continue;
           const folder = state.folders.find((f) => f.id === fId);
+          const fLabel = folder ? (folder.name === '_Inventory' ? 'Inventar' : (folder.name === '_Recipes' ? 'Rezepte' : folder.name)) : '';
           for (const rawItem of (data.board.items || [])) {
             const item = resolveBoardItem(rawItem, fId);
+            if (rawItem.type === 'ref' && !item.isMissingRef) continue;
+            if (scope === 'noDriveImg' && (item.driveFileId || item.localDataUrl)) continue;
             if (matchesSearch(item)) {
-              allItems.push({ item, folderId: fId, folderName: folder ? folder.name : '' });
+              allItems.push({ item, folderId: fId, folderName: fLabel });
             }
           }
         }
-        statsEl.textContent = `${allItems.length} Treffer in allen Ordnern`;
-        if (allItems.length === 0) {
-          container.innerHTML = '<div class="phase-placeholder">Keine passenden Elemente gefunden. Passe die Suche oder Filter an.</div>';
-          return;
-        }
-        container.innerHTML = `<div class="gallery-grid">${allItems.map((e) => renderItemCardHtml(e.item, e.folderName)).join('')}</div>`;
+        const sortedEntries = sortGalleryItems(allItems.map((e) => ({ ...e.item, _folderLabel: e.folderName })));
+        statsEl.textContent = `${sortedEntries.length} eindeutige Elemente in allen Ordnern`;
+
+        container.innerHTML = `
+          <div class="gallery-toolbar">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${buildGalleryFilterControlsHtml(true)}
+            </div>
+            ${buildActiveFilterChipsHtml()}
+          </div>
+          ${sortedEntries.length === 0
+            ? '<div class="phase-placeholder">Keine passenden Elemente gefunden. Passe die Suche oder Filter an.</div>'
+            : `<div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`
+          }
+        `;
+        bindGalleryFilterControls(container, () => renderAllItemsGallery(container, statsEl));
         bindGalleryItemEvents(container, null);
       }
 
@@ -876,55 +1051,7 @@
         container.innerHTML = `
           <div class="gallery-toolbar">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div class="pill-group">
-                <button class="pill-btn ${state.galleryMode === 'grid' ? 'active' : ''}" data-gmode="grid" type="button">Kacheln</button>
-                <button class="pill-btn ${state.galleryMode === 'list' ? 'active' : ''}" data-gmode="list" type="button">Liste</button>
-              </div>
-
-              <div class="tag-filter-wrap">
-                <button id="toggleTagFilterBtn" class="btn btn-sm ${state.activeTagFilters.size > 0 ? 'btn-oak' : ''}" type="button">
-                  🏷️ Tags${state.activeTagFilters.size > 0 ? ` (${state.activeTagFilters.size})` : ''} ▾
-                </button>
-                <div id="tagFilterPopover" class="tag-filter-popover ${state.tagDropdownOpen ? '' : 'hidden'}">
-                  <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px;">
-                    <strong style="font-size:0.78rem;">Tags filtern</strong>
-                    ${state.activeTagFilters.size > 0 ? '<button id="clearTagFiltersBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.72rem;" type="button">Zurücksetzen</button>' : ''}
-                  </div>
-                  ${state.globalTags.map((tag) => `
-                    <label class="tag-filter-option">
-                      <input type="checkbox" data-tag-filter="${escapeHtml(tag)}" ${state.activeTagFilters.has(tag) ? 'checked' : ''} />
-                      <span>#${escapeHtml(tag)}</span>
-                    </label>
-                  `).join('')}
-                </div>
-              </div>
-
-              <div class="tag-filter-wrap">
-                <button id="toggleLocationFilterBtn" class="btn btn-sm ${state.activeLocationFilters.size > 0 ? 'btn-oak' : ''}" type="button">
-                  📍 Lagerort${state.activeLocationFilters.size > 0 ? ` (${state.activeLocationFilters.size})` : ''} ▾
-                </button>
-                <div id="locationFilterPopover" class="tag-filter-popover ${state.locationDropdownOpen ? '' : 'hidden'}">
-                  <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px;">
-                    <strong style="font-size:0.78rem;">Lagerort filtern</strong>
-                    ${state.activeLocationFilters.size > 0 ? '<button id="clearLocationFiltersBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.72rem;" type="button">Zurücksetzen</button>' : ''}
-                  </div>
-                  ${state.globalLocations.map((loc) => `
-                    <label class="tag-filter-option">
-                      <input type="checkbox" data-loc-filter="${escapeHtml(loc)}" ${state.activeLocationFilters.has(loc) ? 'checked' : ''} />
-                      <span>📍 ${escapeHtml(loc)}</span>
-                    </label>
-                  `).join('')}
-                </div>
-              </div>
-
-              <select id="gallerySortSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Sortierung">
-                <option value="newest" ${state.gallerySort === 'newest' ? 'selected' : ''}>Sortierung: Standard</option>
-                <option value="title_asc" ${state.gallerySort === 'title_asc' ? 'selected' : ''}>Titel (A–Z)</option>
-                <option value="title_desc" ${state.gallerySort === 'title_desc' ? 'selected' : ''}>Titel (Z–A)</option>
-                <option value="price_asc" ${state.gallerySort === 'price_asc' ? 'selected' : ''}>Preis (aufsteigend)</option>
-                <option value="price_desc" ${state.gallerySort === 'price_desc' ? 'selected' : ''}>Preis (absteigend)</option>
-              </select>
-
+              ${buildGalleryFilterControlsHtml(false)}
               ${!isInvFolder && !isRecipesFolder(folderId) ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button><button id="openRecipesPickerBtn" class="btn btn-sm" type="button" title="Rezepte hier verknüpfen">🍳 Aus Rezepten</button>' : ''}
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
               <button id="manageTagsBtn" class="btn btn-sm" type="button" title="Tag-Liste verwalten">⚙️ Tags</button>
@@ -932,16 +1059,7 @@
               <button id="openRaindropImportBtn" class="btn btn-sm" type="button" title="Raindrop CSV in diesen Ordner importieren">📥 Import</button>
             </div>
 
-            ${(state.activeTagFilters.size > 0 || state.activeLocationFilters.size > 0) ? `
-              <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
-                ${Array.from(state.activeTagFilters).map((t) => `
-                  <button class="pill-btn active" data-remove-tag-chip="${escapeHtml(t)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">#${escapeHtml(t)} ✕</button>
-                `).join('')}
-                ${Array.from(state.activeLocationFilters).map((l) => `
-                  <button class="pill-btn active" data-remove-loc-chip="${escapeHtml(l)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">📍 ${escapeHtml(l)} ✕</button>
-                `).join('')}
-              </div>
-            ` : ''}
+            ${buildActiveFilterChipsHtml()}
           </div>
 
           ${(state.gallerySelectMode || state.selectedGalleryIds.size > 0) ? `
@@ -1026,79 +1144,7 @@
           state.raindropLocalImages = new Map();
           openModal('raindropImportModal');
         });
-        document.getElementById('gallerySortSelect').addEventListener('change', (e) => {
-          state.gallerySort = e.target.value;
-          renderGalleryView(container, statsEl, folderId);
-        });
-
-        const toggleFilterBtn = document.getElementById('toggleTagFilterBtn');
-        const popover = document.getElementById('tagFilterPopover');
-        toggleFilterBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          state.tagDropdownOpen = !state.tagDropdownOpen;
-          popover.classList.toggle('hidden', !state.tagDropdownOpen);
-        });
-        popover.addEventListener('click', (e) => e.stopPropagation());
-
-        const clearBtn = document.getElementById('clearTagFiltersBtn');
-        if (clearBtn) {
-          clearBtn.addEventListener('click', () => {
-            state.activeTagFilters.clear();
-            renderGalleryView(container, statsEl, folderId);
-          });
-        }
-        container.querySelectorAll('input[data-tag-filter]').forEach((cb) => {
-          cb.addEventListener('change', () => {
-            const t = cb.getAttribute('data-tag-filter');
-            if (cb.checked) state.activeTagFilters.add(t);
-            else state.activeTagFilters.delete(t);
-            renderGalleryView(container, statsEl, folderId);
-          });
-        });
-        container.querySelectorAll('[data-remove-tag-chip]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.activeTagFilters.delete(btn.getAttribute('data-remove-tag-chip'));
-            renderGalleryView(container, statsEl, folderId);
-          });
-        });
-
-        const toggleLocBtn = document.getElementById('toggleLocationFilterBtn');
-        const locPopover = document.getElementById('locationFilterPopover');
-        toggleLocBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          state.locationDropdownOpen = !state.locationDropdownOpen;
-          locPopover.classList.toggle('hidden', !state.locationDropdownOpen);
-        });
-        locPopover.addEventListener('click', (e) => e.stopPropagation());
-
-        const clearLocBtn = document.getElementById('clearLocationFiltersBtn');
-        if (clearLocBtn) {
-          clearLocBtn.addEventListener('click', () => {
-            state.activeLocationFilters.clear();
-            renderGalleryView(container, statsEl, folderId);
-          });
-        }
-        container.querySelectorAll('input[data-loc-filter]').forEach((cb) => {
-          cb.addEventListener('change', () => {
-            const l = cb.getAttribute('data-loc-filter');
-            if (cb.checked) state.activeLocationFilters.add(l);
-            else state.activeLocationFilters.delete(l);
-            renderGalleryView(container, statsEl, folderId);
-          });
-        });
-        container.querySelectorAll('[data-remove-loc-chip]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.activeLocationFilters.delete(btn.getAttribute('data-remove-loc-chip'));
-            renderGalleryView(container, statsEl, folderId);
-          });
-        });
-
-        container.querySelectorAll('[data-gmode]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.galleryMode = btn.getAttribute('data-gmode');
-            renderGalleryView(container, statsEl, folderId);
-          });
-        });
+        bindGalleryFilterControls(container, () => renderGalleryView(container, statsEl, folderId));
 
         const dz = document.getElementById('galleryDropzone');
         dz.addEventListener('click', () => document.getElementById('fileUploadInput').click());
