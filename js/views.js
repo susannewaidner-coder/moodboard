@@ -1678,6 +1678,39 @@
       /* ========================================================================
          9. BILDUPLOAD, BOOKMARKS & GOOGLE DOC ERSTELLEN
          ======================================================================== */
+      async function compressImageFileForUpload(file, maxSide = 2000, quality = 0.88) {
+        if (!file || !file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') return file;
+        const srcUrl = URL.createObjectURL(file);
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = srcUrl;
+          });
+          const longest = Math.max(img.naturalWidth || 0, img.naturalHeight || 0);
+          if (longest === 0 || (longest <= maxSide && file.size <= 1200 * 1024)) return file;
+          const scale = Math.min(1, maxSide / longest);
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const outMime = (file.type === 'image/png' || file.type === 'image/webp') ? 'image/webp' : 'image/jpeg';
+          const ext = outMime === 'image/webp' ? '.webp' : '.jpg';
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, outMime, quality));
+          if (!blob || blob.size >= file.size) return file;
+          const outName = file.name.replace(/\.[^.]+$/, '') + ext;
+          return new File([blob], outName, { type: outMime });
+        } catch (e) {
+          return file;
+        } finally {
+          URL.revokeObjectURL(srcUrl);
+        }
+      }
+
       async function handleFileUploads(fileList) {
         if (!state.activeFolderId) {
           await uiAlert('Bitte wähle zuerst einen Projektordner aus.');
@@ -1709,7 +1742,7 @@
           }
           const { geminiKey } = getSettings();
           for (let i = 0; i < files.length; i++) {
-            const file = files[i];
+            const file = await compressImageFileForUpload(files[i]);
             const objUrl = URL.createObjectURL(file);
             const aiColors = await analyzeColorsFromUrl(objUrl);
             let newItem;

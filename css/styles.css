@@ -1078,6 +1078,7 @@
 
     body:has(.canvas-view-wrap) .main-area {
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
     }
 
@@ -1937,4 +1938,48 @@
       background-color: var(--card-subtle);
       border: 1px solid var(--accent-fir);
       box-shadow: var(--shadow-md);
+    }
+
+    @media (max-width: 600px) {
+      .gallery-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 10px;
+      }
+
+      .workspace-header, .view-tabs, .view-content {
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+
+      .canvas-options-popover,
+      .tag-filter-popover {
+        max-width: calc(100vw - 24px);
+      }
+
+      .canvas-toolbar,
+      .gallery-toolbar {
+        padding: 5px 8px;
+        gap: 4px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .canvas-resize-handle {
+        width: 26px;
+        height: 26px;
+        right: 0;
+        bottom: 0;
+      }
+
+      .canvas-toolbar .btn-sm,
+      .gallery-toolbar .btn-sm,
+      .canvas-selection-bar .btn-sm {
+        min-height: 34px;
+        padding: 5px 9px;
+      }
+
+      .item-select-cb {
+        width: 22px;
+        height: 22px;
+      }
     }

@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.0.103';
+      const APP_VERSION = 'v1.0.104';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -271,7 +271,14 @@
           return initial;
         },
         save(data) {
-          localStorage.setItem(LS_KEYS.demoData, JSON.stringify(data));
+          try {
+            localStorage.setItem(LS_KEYS.demoData, JSON.stringify(data));
+          } catch (err) {
+            console.warn('DemoAdapter.save fehlgeschlagen:', err);
+            if (typeof uiAlert === 'function') {
+              uiAlert('Der lokale Demo-Speicher (ca. 5 MB) ist voll. Bitte lösche alte Demo-Bilder oder verbinde Google Drive.', 'Speicher voll');
+            }
+          }
         }
       };
 
@@ -373,7 +380,7 @@
 
         async listFolderFiles(folderId) {
           const q = encodeURIComponent(`'${folderId}' in parents and mimeType!='application/vnd.google-apps.folder' and trashed=false`);
-          const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=200&fields=files(id,name,mimeType,modifiedTime,webViewLink,size)`);
+          const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=200&fields=files(id,name,mimeType,modifiedTime,webViewLink,size,thumbnailLink)`);
           const data = await res.json();
           return data.files || [];
         },
@@ -388,13 +395,24 @@
           return res.json();
         },
 
+        inflightBlobs: new Map(),
+
         async fetchBlobUrl(fileId) {
           if (state.objectUrls.has(fileId)) return state.objectUrls.get(fileId);
-          const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          state.objectUrls.set(fileId, url);
-          return url;
+          if (this.inflightBlobs.has(fileId)) return this.inflightBlobs.get(fileId);
+          const p = (async () => {
+            try {
+              const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+              const blob = await res.blob();
+              const url = URL.createObjectURL(blob);
+              state.objectUrls.set(fileId, url);
+              return url;
+            } finally {
+              this.inflightBlobs.delete(fileId);
+            }
+          })();
+          this.inflightBlobs.set(fileId, p);
+          return p;
         },
 
         async uploadMultipart(folderId, filename, mimeType, bodyBlob, existingFileId = null) {
@@ -1110,6 +1128,17 @@
         }
       }
 
+      function getDriveThumbnailUrl(fileId) {
+        if (!fileId) return '';
+        for (const fc of Object.values(state.folderContents || {})) {
+          const df = (fc && fc.driveFiles || []).find((f) => f.id === fileId);
+          if (df && df.thumbnailLink) {
+            return df.thumbnailLink.replace(/=s\d+$/, '=s480');
+          }
+        }
+        return '';
+      }
+
       /** Lädt Drive-Bilder (optional per IntersectionObserver verzögert) und ruft optionale Callbacks auf. */
       function hydrateDriveImages(rootEl, opts = {}) {
         if (!rootEl) return;
@@ -1130,6 +1159,23 @@
           if (!imgEl.isConnected) {
             finishOne();
             return;
+          }
+          if (lazy && !state.objectUrls.has(fileId)) {
+            const thumbUrl = getDriveThumbnailUrl(fileId);
+            if (thumbUrl) {
+              imgEl.addEventListener('error', async () => {
+                if (!imgEl.isConnected) return;
+                try {
+                  imgEl.src = await DriveAdapter.fetchBlobUrl(fileId);
+                } catch (e) {
+                  console.warn('Bild-Fallback fehlgeschlagen:', fileId, e);
+                }
+              }, { once: true });
+              if (onLoaded) imgEl.addEventListener('load', () => onLoaded(imgEl), { once: true });
+              imgEl.src = thumbUrl;
+              finishOne();
+              return;
+            }
           }
           try {
             const url = await DriveAdapter.fetchBlobUrl(fileId);
