@@ -3349,10 +3349,18 @@
         const pct = limit > 0 ? Math.min(100, Math.round((planned / limit) * 100)) : 0;
 
         if (mode === 'todos') {
-          const todoCats = ['Alle', ...Array.from(new Set(todoEntries.map((t) => t.ref.category || 'Allgemein')))];
+          const subfolderObjs = subtreeIds.slice(1).map((id) => state.folders.find((f) => f.id === id)).filter(Boolean);
+          const subfolderByName = new Map(subfolderObjs.map((f) => [f.name.toLowerCase(), f]));
+          todoEntries.forEach((t) => {
+            t.effectiveCat = (t.ref.category && t.ref.category !== 'Allgemein')
+              ? t.ref.category
+              : (t.folderId !== folderId ? t.folderName : (t.ref.category || 'Allgemein'));
+          });
+          const catList = Array.from(new Set([...subfolderObjs.map((f) => f.name), ...todoEntries.map((t) => t.effectiveCat)]));
+          const todoCats = ['Alle', ...catList];
           const visibleTodos = state.todoFilter === 'Alle'
             ? todoEntries
-            : todoEntries.filter((t) => (t.ref.category || 'Allgemein') === state.todoFilter);
+            : todoEntries.filter((t) => t.effectiveCat === state.todoFilter);
           const doneTodos = todoEntries.filter((t) => t.ref.done).length;
           const todoPct = todoEntries.length > 0 ? Math.round((doneTodos / todoEntries.length) * 100) : 0;
           statsEl.textContent = `${todoEntries.filter((t) => !t.ref.done).length} offene To-dos`;
@@ -3361,12 +3369,40 @@
             <section class="planning-card">
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
                 <h3 style="margin:0; font-size:1.05rem;">☑️ To-do-Liste</h3>
-                <span style="font-size:0.8rem; color:var(--text-muted);">${doneTodos} / ${todoEntries.length} (${todoPct} %)</span>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button id="exportTodosGeminiBtn" class="btn btn-sm" type="button" title="To-do-Liste als JSON für Gemini exportieren">📤 Gemini-Export</button>
+                  <button id="importTodosGeminiBtn" class="btn btn-oak btn-sm" type="button" title="Von Gemini angepasste/erweiterte JSON-Datei importieren">📥 Gemini-Import</button>
+                  <input id="importTodosGeminiInput" type="file" accept=".json,application/json" style="display:none;" />
+                  <span style="font-size:0.8rem; color:var(--text-muted); margin-left:4px;">${doneTodos} / ${todoEntries.length} (${todoPct} %)</span>
+                </div>
               </div>
 
               <div class="progress-track" style="margin-bottom:12px;">
                 <div class="progress-fill" style="width:${todoPct}%;"></div>
               </div>
+
+              ${catList.length > 0 ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:8px; margin-bottom:12px;">
+                  ${catList.map((cat) => {
+                    const catItems = todoEntries.filter((t) => t.effectiveCat === cat);
+                    const catDone = catItems.filter((t) => t.ref.done).length;
+                    const catPct = catItems.length > 0 ? Math.round((catDone / catItems.length) * 100) : 0;
+                    const isSub = subfolderByName.has(cat.toLowerCase());
+                    const isAct = state.todoFilter === cat;
+                    return `
+                      <button type="button" data-tfilter="${escapeHtml(cat)}" style="text-align:left; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid ${isAct ? 'var(--accent-oak)' : 'var(--border-color)'}; background:${isAct ? 'var(--card-subtle)' : 'var(--bg-color)'}; cursor:pointer;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:0.78rem; font-weight:600; margin-bottom:5px; color:var(--text-primary);">
+                          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${isSub ? '📁 ' : ''}${escapeHtml(cat)}</span>
+                          <span style="font-size:0.72rem; color:var(--text-muted); flex-shrink:0;">${catDone}/${catItems.length} (${catPct}%)</span>
+                        </div>
+                        <div class="progress-track" style="height:6px;">
+                          <div class="progress-fill" style="width:${catPct}%;"></div>
+                        </div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
 
               <div class="pill-group" style="margin-bottom:12px; flex-wrap:wrap;">
                 ${todoCats.map((cat) => `
@@ -3376,7 +3412,10 @@
 
               <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
                 <input id="newTodoText" class="form-control" type="text" placeholder="Neue Aufgabe…" style="flex:1; min-width:150px;" />
-                <input id="newTodoCat" class="form-control" type="text" placeholder="Bereich/Kategorie" style="width:140px;" />
+                <input id="newTodoCat" class="form-control" list="todoCatDatalist" type="text" placeholder="Bereich/Kategorie" value="${state.todoFilter !== 'Alle' ? escapeHtml(state.todoFilter) : ''}" style="width:160px;" />
+                <datalist id="todoCatDatalist">
+                  ${catList.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+                </datalist>
                 <button id="addTodoBtn" class="btn btn-primary btn-sm" type="button">＋</button>
               </div>
 
@@ -3388,7 +3427,7 @@
                     <div style="flex:1; min-width:0;">
                       <div class="todo-text" style="font-size:0.88rem;">${escapeHtml(entry.ref.text)}</div>
                       <div style="font-size:0.72rem; color:var(--text-muted);">
-                        ${escapeHtml(entry.ref.category || 'Allgemein')}${entry.folderId !== folderId ? ` · 📁 ${escapeHtml(entry.folderName)}` : ''}
+                        ${escapeHtml(entry.effectiveCat)}${entry.folderId !== folderId ? ` · 📁 ${escapeHtml(entry.folderName)}` : ''}
                       </div>
                     </div>
                     <button class="btn-icon" data-todo-edit="1" type="button" title="Bearbeiten">✎</button>
@@ -3401,7 +3440,8 @@
 
           container.querySelectorAll('[data-tfilter]').forEach((b) => {
             b.addEventListener('click', () => {
-              state.todoFilter = b.getAttribute('data-tfilter');
+              const chosen = b.getAttribute('data-tfilter');
+              state.todoFilter = (chosen !== 'Alle' && state.todoFilter === chosen && b.tagName === 'BUTTON' && !b.classList.contains('pill-btn')) ? 'Alle' : chosen;
               renderPlanningView(container, statsEl, folderId, 'todos');
             });
           });
@@ -3409,9 +3449,85 @@
             const text = document.getElementById('newTodoText').value.trim();
             if (!text) return;
             const category = document.getElementById('newTodoCat').value.trim() || 'Allgemein';
-            content.board.todos.push({ id: uid('t'), text, done: false, category });
-            scheduleBoardSave(folderId);
+            const subTarget = subfolderByName.get(category.toLowerCase());
+            const targetFId = subTarget ? subTarget.id : folderId;
+            const targetFc = state.folderContents[targetFId] || content;
+            if (!Array.isArray(targetFc.board.todos)) targetFc.board.todos = [];
+            targetFc.board.todos.push({ id: uid('t'), text, done: false, category });
+            scheduleBoardSave(targetFId);
             renderPlanningView(container, statsEl, folderId, 'todos');
+          });
+
+          document.getElementById('exportTodosGeminiBtn').addEventListener('click', () => {
+            const folderObj = state.folders.find((f) => f.id === folderId);
+            const projName = folderObj ? folderObj.name : 'Projekt';
+            const payload = {
+              project: projName,
+              instructions: 'Passe bestehende To-dos an (behalte deren "id", damit sie aktualisiert werden) oder füge neue Einträge im Array "todos" mit { "text": "...", "category": "...", "done": false } hinzu. Verfügbare Bereiche stehen in "categories". Gib wieder reines JSON zurück.',
+              categories: catList,
+              todos: todoEntries.map((t) => ({
+                id: t.ref.id,
+                text: t.ref.text,
+                category: t.effectiveCat,
+                done: !!t.ref.done
+              }))
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${projName.replace(/[^a-z0-9äöüß_-]/gi, '_')}-todos.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+          });
+
+          const impTodoBtn = document.getElementById('importTodosGeminiBtn');
+          const impTodoInp = document.getElementById('importTodosGeminiInput');
+          impTodoBtn.addEventListener('click', () => impTodoInp.click());
+          impTodoInp.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+              const raw = (await file.text()).trim().replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+              const parsed = JSON.parse(raw);
+              const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.todos) ? parsed.todos : null);
+              if (!list) {
+                await uiAlert('Die Datei enthält kein gültiges "todos"-Array.', 'Import-Fehler');
+                return;
+              }
+              const byId = new Map(todoEntries.map((t) => [t.ref.id, t]));
+              const touched = new Set();
+              let addedCount = 0;
+              let updatedCount = 0;
+              for (const row of list) {
+                const text = String(row && row.text ? row.text : '').trim();
+                if (!text) continue;
+                const category = String((row && row.category) || 'Allgemein').trim() || 'Allgemein';
+                const done = !!(row && row.done);
+                if (row.id && byId.has(row.id)) {
+                  const ex = byId.get(row.id);
+                  ex.ref.text = text;
+                  ex.ref.category = category;
+                  ex.ref.done = done;
+                  touched.add(ex.folderId);
+                  updatedCount++;
+                } else {
+                  const subTarget = subfolderByName.get(category.toLowerCase());
+                  const targetFId = subTarget ? subTarget.id : folderId;
+                  const targetFc = state.folderContents[targetFId] || content;
+                  if (!Array.isArray(targetFc.board.todos)) targetFc.board.todos = [];
+                  targetFc.board.todos.push({ id: uid('t'), text, done, category });
+                  touched.add(targetFId);
+                  addedCount++;
+                }
+              }
+              for (const fId of touched) scheduleBoardSave(fId);
+              renderPlanningView(container, statsEl, folderId, 'todos');
+              await uiAlert(`✅ Import abgeschlossen:\n• ${addedCount} neue Aufgabe(n) hinzugefügt\n• ${updatedCount} bestehende Aufgabe(n) aktualisiert`, 'Gemini To-do-Import');
+            } catch (err) {
+              await uiAlert('Ungültige JSON-Datei: ' + err.message, 'Import-Fehler');
+            } finally {
+              impTodoInp.value = '';
+            }
           });
           container.querySelectorAll('.todo-row').forEach((row) => {
             const id = row.getAttribute('data-todo-id');
