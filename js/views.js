@@ -950,7 +950,7 @@
           ` : ''}
 
           <div id="galleryDropzone" class="dropzone">
-            <strong>Bilder hier ablegen</strong> oder klicken zum Hochladen (Laptop &amp; Handy-Kamera)
+            <strong>Bilder oder PDFs hier ablegen</strong> oder klicken zum Hochladen (Laptop &amp; Handy-Kamera)
           </div>
 
           <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''}">
@@ -1544,11 +1544,28 @@
         }
         const folderId = state.activeFolderId;
         const content = state.folderContents[folderId];
-        const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
-        if (files.length === 0) return;
+        const allFiles = Array.from(fileList || []);
+        const files = allFiles.filter((f) => f.type.startsWith('image/'));
+        const pdfFiles = allFiles.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+        if (files.length === 0 && pdfFiles.length === 0) return;
 
-        showSyncStatus(`Lade ${files.length} Bild(er) hoch…`, true);
+        showSyncStatus(`Lade ${files.length + pdfFiles.length} Datei(en) hoch…`, true);
         try {
+          for (const pdf of pdfFiles) {
+            if (state.mode === 'drive') {
+              const upPdf = await DriveAdapter.uploadMultipart(folderId, pdf.name, 'application/pdf', pdf);
+              if (!Array.isArray(content.driveFiles)) content.driveFiles = [];
+              content.driveFiles.unshift(upPdf);
+            } else if (state.mode === 'demo') {
+              const dataUrl = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.readAsDataURL(pdf);
+              });
+              if (!Array.isArray(content.driveFiles)) content.driveFiles = [];
+              content.driveFiles.unshift({ id: uid('demo-pdf'), name: pdf.name, mimeType: 'application/pdf', webViewLink: dataUrl });
+            }
+          }
           const { geminiKey } = getSettings();
           for (let i = 0; i < files.length; i++) {
             const file = files[i];
