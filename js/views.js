@@ -1118,8 +1118,9 @@
         const linkUrl = item.url || item.sourceUrl || '';
 
         const isBulkSel = state.selectedGalleryIds.has(item.id);
+        const missingDriveImg = !item.driveFileId && !item.localDataUrl;
         return `
-          <article class="item-card ${shopCardClass} ${isBulkSel ? 'bulk-selected' : ''}" data-item-id="${item.id}">
+          <article class="item-card ${shopCardClass} ${isBulkSel ? 'bulk-selected' : ''} ${missingDriveImg ? 'no-drive-img' : ''}" data-item-id="${item.id}">
             <div class="item-thumb" data-open-item="${item.id}">
               <input type="checkbox" class="item-select-cb" data-select-item="${item.id}" ${isBulkSel ? 'checked' : ''} title="Auswählen" />
               ${thumbSrc
@@ -1138,6 +1139,7 @@
                 ${item.note ? `<p class="item-note">${escapeHtml(item.note)}</p>` : ''}
                 ${folderLabel ? `<div style="font-size:0.72rem; color:var(--accent-oak); margin-top:3px;">📁 ${escapeHtml(folderLabel)}</div>` : ''}
                 ${item.location ? `<div><span class="item-loc-pill">📍 ${escapeHtml(item.location)}</span></div>` : ''}
+                ${missingDriveImg ? '<div><span class="item-no-drive-pill" title="Kein Bild in Google Drive gespeichert – über ✏️ Bearbeiten nachladbar">⚠️ Kein Drive-Bild</span></div>' : ''}
                 ${tagsHtml ? `<div class="item-tags">${tagsHtml}</div>` : ''}
               </div>
               <div class="item-meta">

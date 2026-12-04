@@ -1784,6 +1784,29 @@
       pointer-events: none;
     }
 
+    .item-card.no-drive-img {
+      border: 1.5px dashed rgba(200, 138, 46, 0.8);
+    }
+
+    .item-no-drive-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: rgba(200, 138, 46, 0.14);
+      color: #9A5B13;
+      border: 1px solid rgba(200, 138, 46, 0.4);
+      margin-top: 2px;
+    }
+
+    body.evening-mode .item-no-drive-pill {
+      color: #F2C177;
+      background: rgba(200, 138, 46, 0.2);
+    }
+
     .inv-picker-card {
       border: 2px solid var(--border-color);
       border-radius: var(--radius-md);
