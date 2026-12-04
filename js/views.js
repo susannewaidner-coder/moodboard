@@ -3461,7 +3461,7 @@
             const projName = folderObj ? folderObj.name : 'Projekt';
             const payload = {
               project: projName,
-              instructions: 'Passe bestehende To-dos an (behalte deren "id", damit sie aktualisiert werden) oder füge neue Einträge im Array "todos" mit { "text": "...", "category": "...", "done": false } hinzu. Verfügbare Bereiche stehen in "categories". Gib wieder reines JSON zurück.',
+              instructions: 'Passe bestehende To-dos an (behalte deren "id", damit sie aktualisiert werden) oder füge neue Einträge im Array "todos" mit { "text": "...", "category": "...", "done": false } hinzu. Verfügbare Bereiche stehen in "categories". WICHTIG: Gib ausschließlich valides JSON zurück! Verwende innerhalb von Textwerten keine unescape-ten doppelten Anführungszeichen (maskiere sie als \\" oder nutze stattdessen einfache Anführungszeichen bzw. „…“).',
               categories: catList,
               todos: todoEntries.map((t) => ({
                 id: t.ref.id,
