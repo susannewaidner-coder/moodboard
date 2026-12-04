@@ -3227,15 +3227,19 @@
          ======================================================================== */
       function getSubtreeFolderIds(rootId) {
         const result = [rootId];
-        const queue = [rootId];
-        while (queue.length > 0) {
-          const pid = queue.shift();
-          const children = state.folders.filter((f) => (f.parents || []).includes(pid));
+        function walk(pid) {
+          const order = Array.isArray(state.folderOrder && state.folderOrder[pid]) ? state.folderOrder[pid] : null;
+          const idxMap = order && order.length > 0 ? new Map(order.map((id, i) => [id, i])) : null;
+          const children = state.folders.filter((f) => (f.parents || []).includes(pid)).slice();
+          if (idxMap) {
+            children.sort((a, b) => (idxMap.has(a.id) ? idxMap.get(a.id) : Infinity) - (idxMap.has(b.id) ? idxMap.get(b.id) : Infinity));
+          }
           for (const ch of children) {
             result.push(ch.id);
-            queue.push(ch.id);
+            walk(ch.id);
           }
         }
+        walk(rootId);
         return result;
       }
 
@@ -3349,29 +3353,53 @@
         const pct = limit > 0 ? Math.min(100, Math.round((planned / limit) * 100)) : 0;
 
         if (mode === 'todos') {
-          const subfolderObjs = subtreeIds.slice(1).map((id) => state.folders.find((f) => f.id === id)).filter(Boolean);
+          const hiddenSubIds = new Set(Array.isArray(content.board.todoHiddenFolders) ? content.board.todoHiddenFolders : []);
+          const allSubfolderObjs = subtreeIds.slice(1).map((id) => state.folders.find((f) => f.id === id)).filter(Boolean);
+          const hiddenSubNames = new Set(allSubfolderObjs.filter((f) => hiddenSubIds.has(f.id)).map((f) => f.name.toLowerCase()));
+          const subfolderObjs = allSubfolderObjs.filter((f) => !hiddenSubIds.has(f.id));
           const subfolderByName = new Map(subfolderObjs.map((f) => [f.name.toLowerCase(), f]));
-          todoEntries.forEach((t) => {
+
+          const activeTodoEntries = todoEntries.filter((t) => {
+            if (hiddenSubIds.has(t.folderId)) return false;
             t.effectiveCat = (t.ref.category && t.ref.category !== 'Allgemein')
               ? t.ref.category
               : (t.folderId !== folderId ? t.folderName : (t.ref.category || 'Allgemein'));
+            if (hiddenSubNames.has(t.effectiveCat.toLowerCase())) return false;
+            return true;
           });
-          const catList = Array.from(new Set([...subfolderObjs.map((f) => f.name), ...todoEntries.map((t) => t.effectiveCat)]));
+          const catList = Array.from(new Set([...subfolderObjs.map((f) => f.name), ...activeTodoEntries.map((t) => t.effectiveCat)]));
           const todoCats = ['Alle', ...catList];
+          if (state.todoFilter !== 'Alle' && !catList.includes(state.todoFilter)) state.todoFilter = 'Alle';
           const visibleTodos = state.todoFilter === 'Alle'
-            ? todoEntries
-            : todoEntries.filter((t) => t.effectiveCat === state.todoFilter);
-          const doneTodos = todoEntries.filter((t) => t.ref.done).length;
-          const todoPct = todoEntries.length > 0 ? Math.round((doneTodos / todoEntries.length) * 100) : 0;
-          statsEl.textContent = `${todoEntries.filter((t) => !t.ref.done).length} offene To-dos`;
+            ? activeTodoEntries
+            : activeTodoEntries.filter((t) => t.effectiveCat === state.todoFilter);
+          const doneTodos = activeTodoEntries.filter((t) => t.ref.done).length;
+          const todoPct = activeTodoEntries.length > 0 ? Math.round((doneTodos / activeTodoEntries.length) * 100) : 0;
+          statsEl.textContent = `${activeTodoEntries.filter((t) => !t.ref.done).length} offene To-dos`;
 
           container.innerHTML = `
             <section class="planning-card">
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
                 <h3 style="margin:0; font-size:1.05rem;">☑️ To-do-Liste</h3>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  ${allSubfolderObjs.length > 0 ? `
+                    <div class="tag-filter-wrap">
+                      <button id="toggleTodoHiddenBtn" class="btn btn-sm ${hiddenSubIds.size > 0 ? 'btn-oak' : ''}" type="button" title="Unterprojekte in den To-dos ein-/ausblenden">
+                        👁️ Bereiche${hiddenSubIds.size > 0 ? ` (${subfolderObjs.length}/${allSubfolderObjs.length})` : ''} ▾
+                      </button>
+                      <div id="todoHiddenPopover" class="tag-filter-popover ${state._todoHiddenPopoverOpen ? '' : 'hidden'}">
+                        <div style="padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px; font-size:0.78rem; font-weight:600;">Sichtbare Unterprojekte</div>
+                        ${allSubfolderObjs.map((sf) => `
+                          <label class="tag-filter-option">
+                            <input type="checkbox" data-todo-vis-folder="${escapeHtml(sf.id)}" ${!hiddenSubIds.has(sf.id) ? 'checked' : ''} />
+                            <span>📁 ${escapeHtml(sf.name)}</span>
+                          </label>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
                   <button id="openTodoGeminiModalBtn" class="btn btn-oak btn-sm" type="button" title="To-dos für Gemini kopieren oder Gemini-Antwort einfügen">🤖 Gemini Export / Import</button>
-                  <span style="font-size:0.8rem; color:var(--text-muted); margin-left:4px;">${doneTodos} / ${todoEntries.length} (${todoPct} %)</span>
+                  <span style="font-size:0.8rem; color:var(--text-muted); margin-left:4px;">${doneTodos} / ${activeTodoEntries.length} (${todoPct} %)</span>
                 </div>
               </div>
 
@@ -3382,7 +3410,7 @@
               ${catList.length > 0 ? `
                 <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:8px; margin-bottom:12px;">
                   ${catList.map((cat) => {
-                    const catItems = todoEntries.filter((t) => t.effectiveCat === cat);
+                    const catItems = activeTodoEntries.filter((t) => t.effectiveCat === cat);
                     const catDone = catItems.filter((t) => t.ref.done).length;
                     const catPct = catItems.length > 0 ? Math.round((catDone / catItems.length) * 100) : 0;
                     const isSub = subfolderByName.has(cat.toLowerCase());
@@ -3436,6 +3464,28 @@
             </section>
           `;
 
+          const toggleHiddenBtn = document.getElementById('toggleTodoHiddenBtn');
+          const hiddenPop = document.getElementById('todoHiddenPopover');
+          if (toggleHiddenBtn && hiddenPop) {
+            toggleHiddenBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state._todoHiddenPopoverOpen = !state._todoHiddenPopoverOpen;
+              hiddenPop.classList.toggle('hidden', !state._todoHiddenPopoverOpen);
+            });
+            hiddenPop.addEventListener('click', (e) => e.stopPropagation());
+            hiddenPop.querySelectorAll('[data-todo-vis-folder]').forEach((cb) => {
+              cb.addEventListener('change', () => {
+                const sfId = cb.getAttribute('data-todo-vis-folder');
+                const set = new Set(Array.isArray(content.board.todoHiddenFolders) ? content.board.todoHiddenFolders : []);
+                if (cb.checked) set.delete(sfId);
+                else set.add(sfId);
+                content.board.todoHiddenFolders = Array.from(set);
+                scheduleBoardSave(folderId);
+                renderPlanningView(container, statsEl, folderId, 'todos');
+              });
+            });
+          }
+
           container.querySelectorAll('[data-tfilter]').forEach((b) => {
             b.addEventListener('click', () => {
               const chosen = b.getAttribute('data-tfilter');
@@ -3463,7 +3513,7 @@
               project: projName,
               instructions: 'Passe bestehende To-dos an (behalte deren "id", damit sie aktualisiert werden) oder füge neue Einträge im Array "todos" mit { "text": "...", "category": "...", "done": false } hinzu. Verfügbare Bereiche stehen in "categories". WICHTIG: Gib ausschließlich valides JSON zurück! Verwende innerhalb von Textwerten keine unescape-ten doppelten Anführungszeichen (maskiere sie als \\" oder nutze stattdessen einfache Anführungszeichen bzw. „…“).',
               categories: catList,
-              todos: todoEntries.map((t) => ({
+              todos: activeTodoEntries.map((t) => ({
                 id: t.ref.id,
                 text: t.ref.text,
                 category: t.effectiveCat,
