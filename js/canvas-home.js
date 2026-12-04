@@ -326,6 +326,7 @@
                   <button id="canvasAddPaletteBtn" class="tree-menu-item" type="button">🎨 Farbpalette</button>
                   <button id="canvasAddLineBtn" class="tree-menu-item" type="button">➖ Linie</button>
                   <button id="canvasShowAllHiddenBtn" class="tree-menu-item" type="button" ${hiddenItems.length === 0 ? 'disabled style="opacity:0.45;"' : ''}>👁️ Alle Projekt-Elemente (${hiddenItems.length})</button>
+                  <button id="canvasSelectAllBtn" class="tree-menu-item" type="button" title="Alle Elemente auf dem Board auswählen (Strg+A)">☑️ Alle auswählen</button>
                 </div>
               </div>
 
@@ -394,9 +395,9 @@
                 </div>
               </div>
 
-              <button id="canvasAiLayoutBtn" class="btn btn-sm" type="button" title="KI-Layout-Vorschlag im Editorial-/Collage-Stil erstellen">✨ KI-Layout</button>
+              <button id="canvasAiLayoutBtn" class="btn btn-sm" type="button" title="KI-Layout-Vorschlag im Editorial-/Collage-Stil erstellen">🪄 KI-Layout</button>
               <button id="canvasTemplatesBtn" class="btn btn-sm" type="button" title="Moodboard als Template speichern oder Template laden">📑 Templates</button>
-              <button id="canvasCollageBtn" class="btn btn-sm ${collageMode ? 'btn-oak' : ''}" type="button" title="Blendet Titel, Links und Raster für den sauberen Collage-Look aus">✨ Collage</button>
+              <button id="canvasCollageBtn" class="btn btn-sm ${collageMode ? 'btn-oak' : ''}" type="button" title="Blendet Titel, Links und Raster für den sauberen Collage-Look aus">🖼️ Collage</button>
             </div>
 
             <div class="canvas-toolbar-group">
@@ -408,10 +409,9 @@
             </div>
           </div>
 
-          <div id="canvasSelectionBar" class="canvas-selection-bar">
+          <div id="canvasSelectionBar" class="canvas-selection-bar" style="${selectedList.length === 0 ? 'display:none;' : ''}">
             <span class="sel-group">
-              <button class="btn btn-sm" id="canvasSelectAllBtn" type="button" title="Alle Elemente auf dem Board auswählen (Strg+A)">☑️ Alle</button>
-              ${selectedList.length > 0 ? `<button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selectedList.length})</button>` : ''}
+              <button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selectedList.length})</button>
             </span>
             ${selectedList.length > 0 ? `
               ${firstSel && (firstSel.kind === 'item' || firstSel.obj.type === 'placeholder') ? (() => {
@@ -458,11 +458,22 @@
                     <button class="btn btn-sm ${hasShadow ? 'btn-oak' : ''}" id="selShadowToggleBtn" type="button" title="Schatten ein-/ausschalten">🌑</button>
                   </span>
                   ${!isPh ? `
-                    <span class="sel-group" title="Bildausschnitt (X / Y / Zoom)">
-                      <span>🔍</span>
-                      <input id="selCropX" type="range" min="0" max="100" value="${fc.cropX ?? 50}" style="width:44px;" title="Ausschnitt Links/Rechts" />
-                      <input id="selCropY" type="range" min="0" max="100" value="${fc.cropY ?? 50}" style="width:44px;" title="Ausschnitt Oben/Unten" />
-                      <input id="selCropZoom" type="range" min="1" max="2.5" step="0.05" value="${fc.cropZoom || 1}" style="width:48px;" title="Ausschnitt Zoom" />
+                    <span class="sel-group canvas-options-wrap">
+                      <button id="selCropMenuBtn" class="btn btn-sm" type="button" title="Bildausschnitt &amp; Zoom anpassen">🔍 Ausschnitt ▾</button>
+                      <div id="selCropPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
+                          <span>Links / Rechts</span>
+                          <input id="selCropX" type="range" min="0" max="100" value="${fc.cropX ?? 50}" style="width:105px;" />
+                        </label>
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
+                          <span>Oben / Unten</span>
+                          <input id="selCropY" type="range" min="0" max="100" value="${fc.cropY ?? 50}" style="width:105px;" />
+                        </label>
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem;">
+                          <span>Zoom</span>
+                          <input id="selCropZoom" type="range" min="1" max="2.5" step="0.05" value="${fc.cropZoom || 1}" style="width:105px;" />
+                        </label>
+                      </div>
                     </span>
                   ` : ''}
                 `;
@@ -1118,6 +1129,16 @@
             }
           });
         }
+        const selCropBtn = document.getElementById('selCropMenuBtn');
+        const selCropPop = document.getElementById('selCropPopover');
+        if (selCropBtn && selCropPop) {
+          selCropBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selCropPop.classList.toggle('hidden');
+          });
+          selCropPop.addEventListener('click', (e) => e.stopPropagation());
+        }
+
         ['selCropX', 'selCropY', 'selCropZoom'].forEach((cid) => {
           const inp = document.getElementById(cid);
           if (!inp) return;

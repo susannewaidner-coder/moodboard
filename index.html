@@ -11,7 +11,7 @@
   <title>Moodboard &amp; Projekt-Planer — Google Drive</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8F7F4'/%3E%3Crect x='8' y='8' width='22' height='28' rx='5' fill='%231C4430'/%3E%3Crect x='34' y='8' width='22' height='18' rx='5' fill='%23C59B6D'/%3E%3Crect x='8' y='40' width='22' height='16' rx='5' fill='%239CAF9E'/%3E%3Crect x='34' y='30' width='22' height='26' rx='5' fill='%23262927'/%3E%3Ccircle cx='45' cy='43' r='5' fill='%23F8F7F4'/%3E%3C/svg%3E" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.0.100" />
+  <link rel="stylesheet" href="css/styles.css?v=1.0.101" />
 </head>
 <body>
   <div class="app-shell">
@@ -93,11 +93,16 @@
         <button id="searchScopeBtn" class="btn btn-sm" type="button" title="Suchbereich: Aktueller Ordner vs. Alle Ordner">📁 Ordner</button>
 
         <div class="topbar-actions">
-          <button id="addImageBtn" class="btn btn-oak btn-sm" type="button">＋ Bild</button>
-          <button id="addBookmarkBtn" class="btn btn-sm" type="button">🔗 Bookmark</button>
-          <button id="addDocBtn" class="btn btn-sm" type="button" title="Neues Google Doc im Ordner anlegen">📄 Doc</button>
-          <button id="aiScanBtn" class="btn btn-sm" type="button" title="Farben &amp; KI-Motive für Bilder anreichern">🤖 KI Anreicherung</button>
-          <button id="geminiPdfBtn" class="btn btn-sm" type="button" title="Nummerierte PDF-Übersicht für Gemini in Drive speichern">📑 Gemini-PDF</button>
+          <button id="addImageBtn" class="btn btn-oak btn-sm" type="button" data-folder-action="1">＋ Bild</button>
+          <button id="addBookmarkBtn" class="btn btn-sm" type="button" data-folder-action="1">🔗 Bookmark</button>
+          <div id="topbarMoreWrap" class="canvas-options-wrap" data-folder-action="1">
+            <button id="topbarMoreMenuBtn" class="btn btn-sm" type="button" title="Weitere Ordner-Aktionen">⋯ Aktionen ▾</button>
+            <div id="topbarMorePopover" class="canvas-options-popover hidden" style="min-width:190px; padding:6px; right:0; left:auto;">
+              <button id="addDocBtn" class="tree-menu-item" type="button">📄 Neues Google Doc</button>
+              <button id="aiScanBtn" class="tree-menu-item" type="button">🤖 KI Anreicherung</button>
+              <button id="geminiPdfBtn" class="tree-menu-item" type="button">📑 Gemini-PDF</button>
+            </div>
+          </div>
           <button id="themeToggleBtn" class="btn btn-sm" type="button" title="Tag-/Abend-Modus wechseln">☀️ Tag</button>
         </div>
       </header>
@@ -888,9 +893,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.0.100"></script>
-  <script defer src="js/views.js?v=1.0.100"></script>
-  <script defer src="js/canvas-home.js?v=1.0.100"></script>
-  <script defer src="js/ai-pdf.js?v=1.0.100"></script>
+  <script defer src="js/core.js?v=1.0.101"></script>
+  <script defer src="js/views.js?v=1.0.101"></script>
+  <script defer src="js/canvas-home.js?v=1.0.101"></script>
+  <script defer src="js/ai-pdf.js?v=1.0.101"></script>
 </body>
 </html>

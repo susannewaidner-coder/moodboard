@@ -683,6 +683,11 @@
         const tabsEl = document.getElementById('viewTabs');
         if (tabsEl) tabsEl.style.display = (state.mode === 'unauthenticated' || state.quickView) ? 'none' : 'flex';
 
+        const isFolderContext = state.mode !== 'unauthenticated' && !state.quickView && !!state.activeFolderId && !!state.folderContents[state.activeFolderId];
+        document.querySelectorAll('[data-folder-action="1"]').forEach((el) => {
+          el.style.display = isFolderContext ? '' : 'none';
+        });
+
         if (state.mode === 'unauthenticated') {
           breadEl.textContent = 'Start';
           titleEl.textContent = 'Willkommen in deinem Moodboard';
@@ -1088,9 +1093,14 @@
               ${buildGalleryFilterControlsHtml(false)}
               ${!isInvFolder && !isRecipesFolder(folderId) ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button><button id="openRecipesPickerBtn" class="btn btn-sm" type="button" title="Rezepte hier verknüpfen">🍳 Aus Rezepten</button>' : ''}
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
-              <button id="manageTagsBtn" class="btn btn-sm" type="button" title="Tag-Liste verwalten">⚙️ Tags</button>
-              <button id="manageLocationsBtn" class="btn btn-sm" type="button" title="Lagerorte verwalten">📍 Lagerorte</button>
-              <button id="openRaindropImportBtn" class="btn btn-sm" type="button" title="Raindrop CSV in diesen Ordner importieren">📥 Import</button>
+              <div class="canvas-options-wrap">
+                <button id="galleryManageBtn" class="btn btn-sm" type="button" title="Tags, Lagerorte &amp; Import">⚙️ Verwalten ▾</button>
+                <div id="galleryManagePopover" class="canvas-options-popover hidden" style="min-width:175px; padding:6px;">
+                  <button id="manageTagsBtn" class="tree-menu-item" type="button">⚙️ Tags verwalten</button>
+                  <button id="manageLocationsBtn" class="tree-menu-item" type="button">📍 Lagerorte verwalten</button>
+                  <button id="openRaindropImportBtn" class="tree-menu-item" type="button">📥 Raindrop-Import</button>
+                </div>
+              </div>
             </div>
 
             ${buildActiveFilterChipsHtml()}
@@ -1165,8 +1175,17 @@
         const bulkDel = document.getElementById('bulkDeleteBtn');
         if (bulkDel) bulkDel.addEventListener('click', () => bulkDeleteItems(folderId));
 
-        document.getElementById('manageTagsBtn').addEventListener('click', openTagsManagerModal);
-        document.getElementById('manageLocationsBtn').addEventListener('click', openLocationsManagerModal);
+        const gManageBtn = document.getElementById('galleryManageBtn');
+        const gManagePop = document.getElementById('galleryManagePopover');
+        if (gManageBtn && gManagePop) {
+          gManageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            gManagePop.classList.toggle('hidden');
+          });
+          gManagePop.addEventListener('click', (e) => e.stopPropagation());
+        }
+        document.getElementById('manageTagsBtn').addEventListener('click', () => { if (gManagePop) gManagePop.classList.add('hidden'); openTagsManagerModal(); });
+        document.getElementById('manageLocationsBtn').addEventListener('click', () => { if (gManagePop) gManagePop.classList.add('hidden'); openLocationsManagerModal(); });
         const invPickBtn = document.getElementById('openInventoryPickerBtn');
         if (invPickBtn) invPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'inventory'));
         const recPickBtn = document.getElementById('openRecipesPickerBtn');
@@ -3242,15 +3261,33 @@
           state.tagDropdownOpen = false;
           state.locationDropdownOpen = false;
           state._todoHiddenPopoverOpen = false;
-          ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover'].forEach((pid) => {
+          ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover', 'topbarMorePopover', 'galleryManagePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'selCropPopover'].forEach((pid) => {
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');
           });
         };
         document.addEventListener('click', closeAllFilterPopovers);
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') closeAllFilterPopovers();
+          if (e.key === 'Escape') {
+            closeAllFilterPopovers();
+            const openModals = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)')).filter((m) => m.id !== 'uiDialogModal');
+            if (openModals.length > 0) {
+              closeModal(openModals[openModals.length - 1].id);
+            }
+          }
         });
+        const topMoreBtn = document.getElementById('topbarMoreMenuBtn');
+        const topMorePop = document.getElementById('topbarMorePopover');
+        if (topMoreBtn && topMorePop) {
+          topMoreBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            topMorePop.classList.toggle('hidden');
+          });
+          topMorePop.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (e.target.closest('.tree-menu-item')) topMorePop.classList.add('hidden');
+          });
+        }
       }
 
 
@@ -3536,6 +3573,12 @@
             targetFc.board.todos.push({ id: uid('t'), text, done: false, category });
             scheduleBoardSave(targetFId);
             renderPlanningView(container, statsEl, folderId, 'todos');
+          });
+          document.getElementById('newTodoText').addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              document.getElementById('addTodoBtn').click();
+            }
           });
 
           document.getElementById('openTodoGeminiModalBtn').addEventListener('click', () => {
