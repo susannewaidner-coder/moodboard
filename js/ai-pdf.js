@@ -288,12 +288,45 @@
         }
       }
 
+      async function renderPdfFirstPageDataUrl(df) {
+        const cached = state.objectUrls.get('pdfthumb:' + df.id);
+        if (cached) return cached;
+        if (!window.pdfjsLib) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          }).catch(() => {});
+          if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          }
+        }
+        if (!window.pdfjsLib) return '';
+        const srcUrl = state.mode === 'drive'
+          ? await DriveAdapter.fetchBlobUrl(df.id)
+          : (df.webViewLink && df.webViewLink.startsWith('data:') ? df.webViewLink : '');
+        if (!srcUrl) return '';
+        const pdf = await window.pdfjsLib.getDocument(srcUrl).promise;
+        const page = await pdf.getPage(1);
+        const vp = page.getViewport({ scale: 1.0 });
+        const c = document.createElement('canvas');
+        c.width = vp.width;
+        c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const dataUrl = c.toDataURL('image/jpeg', 0.85);
+        state.objectUrls.set('pdfthumb:' + df.id, dataUrl);
+        return dataUrl;
+      }
+
       async function runAiScanForFolder(folderId) {
         const content = state.folderContents[folderId];
         if (!content) return;
         const images = (content.board.items || []).map((it) => resolveBoardItem(it, folderId)).filter((it) => it && it.type === 'image');
-        if (images.length === 0) {
-          await uiAlert('Keine eigenen Bilder in diesem Ordner vorhanden.');
+        const pdfDocs = (content.driveFiles || []).filter((df) => df.mimeType && df.mimeType.includes('pdf'));
+        if (images.length === 0 && pdfDocs.length === 0) {
+          await uiAlert('Keine Bilder oder PDFs in diesem Ordner vorhanden.');
           return;
         }
 
@@ -329,9 +362,16 @@
 
           const allFolderItems = content.board.items || [];
           const nonImageCount = Math.max(0, allFolderItems.length - images.length);
+          const docMetaMap = (content.board && content.board.docMeta) ? content.board.docMeta : {};
           const targets = images.filter((it) => !(it.targetItem || it).ai || !(it.targetItem || it).ai.description);
-          const list = targets.length > 0 ? targets : images;
-          const skippedAlready = targets.length > 0 ? (images.length - targets.length) : 0;
+          const pdfTargets = pdfDocs.filter((df) => !(docMetaMap[df.id] && docMetaMap[df.id].aiDescription));
+          const hasUnenriched = targets.length > 0 || pdfTargets.length > 0;
+          const list = hasUnenriched ? targets : images;
+          const pdfList = hasUnenriched ? pdfTargets : pdfDocs;
+          const skippedAlready = hasUnenriched
+            ? ((images.length - targets.length) + (pdfDocs.length - pdfTargets.length))
+            : 0;
+          const totalCount = list.length + pdfList.length;
           let enrichedCount = 0;
           const skippedNoSrc = [];
           const skippedNoRes = [];
@@ -347,7 +387,7 @@
               skippedNoSrc.push(title);
               continue;
             }
-            showSyncStatus(`Gemini reichert Bild ${i + 1} von ${list.length} an…`, true);
+            showSyncStatus(`Gemini reichert Bild ${i + 1} von ${totalCount} an…`, true);
             try {
               const gRes = await analyzeImageWithGemini(src, geminiKey);
               if (gRes) {
@@ -362,11 +402,53 @@
               abortedReason = err.message;
               break;
             }
-            if (i < list.length - 1) await new Promise((r) => setTimeout(r, 2000));
+            if (i < totalCount - 1) await new Promise((r) => setTimeout(r, 2000));
           }
+
+          if (!abortedReason) {
+            for (let j = 0; j < pdfList.length; j++) {
+              const df = pdfList[j];
+              const idxDisplay = list.length + j + 1;
+              showSyncStatus(`Gemini reichert PDF ${idxDisplay} von ${totalCount} an…`, true);
+              try {
+                const pdfDataUrl = await renderPdfFirstPageDataUrl(df);
+                if (!pdfDataUrl) {
+                  skippedNoSrc.push(df.name);
+                  continue;
+                }
+                const gRes = await analyzeImageWithGemini(pdfDataUrl, geminiKey);
+                if (gRes) {
+                  if (!content.board.docMeta) content.board.docMeta = {};
+                  const prev = content.board.docMeta[df.id] || {};
+                  const allowedMap = new Map((state.globalTags || []).map((t) => [t.toLowerCase(), t]));
+                  const validTags = Array.isArray(gRes.tags)
+                    ? gRes.tags.map((t) => allowedMap.get(String(t).trim().toLowerCase())).filter(Boolean)
+                    : [];
+                  const mergedTags = Array.from(new Set([...(Array.isArray(prev.tags) ? prev.tags : []), ...validTags]));
+                  content.board.docMeta[df.id] = {
+                    ...prev,
+                    title: (prev.title && prev.title !== df.name) ? prev.title : (gRes.title || prev.title || df.name),
+                    note: prev.note || gRes.description || '',
+                    aiDescription: gRes.description || '',
+                    tags: mergedTags
+                  };
+                  scheduleBoardSave(folderId);
+                  enrichedCount++;
+                } else {
+                  skippedNoRes.push(df.name);
+                }
+              } catch (err) {
+                console.warn('Gemini PDF Fehler:', err);
+                abortedReason = err.message;
+                break;
+              }
+              if (j < pdfList.length - 1) await new Promise((r) => setTimeout(r, 2000));
+            }
+          }
+
           showSyncStatus('', false);
           renderMainView();
-          const lines = [`✅ Erfolgreich angereichert: ${enrichedCount} von ${list.length}`];
+          const lines = [`✅ Erfolgreich angereichert: ${enrichedCount} von ${totalCount}`];
           if (skippedAlready > 0) lines.push(`⏭️ Bereits mit Beschreibung (übersprungen): ${skippedAlready}`);
           if (nonImageCount > 0) lines.push(`ℹ️ Nicht-Bild-Elemente (z. B. Bookmarks): ${nonImageCount}`);
           if (skippedNoSrc.length > 0) lines.push(`⚠️ Keine Bildquelle geladen (${skippedNoSrc.length}): ${skippedNoSrc.slice(0, 5).join(', ')}${skippedNoSrc.length > 5 ? ' …' : ''}`);
