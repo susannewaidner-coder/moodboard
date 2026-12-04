@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.0.98';
+      const APP_VERSION = 'v1.0.99';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -163,7 +163,10 @@
           fieldsEl.innerHTML = fields.map((f, idx) => `
             <div class="form-group">
               <label class="form-label" for="uiDlgField_${idx}">${escapeHtml(f.label || '')}</label>
-              <input id="uiDlgField_${idx}" class="form-control" type="${f.type || 'text'}" value="${escapeHtml(f.value ?? '')}" placeholder="${escapeHtml(f.placeholder || '')}" />
+              ${f.type === 'textarea'
+                ? `<textarea id="uiDlgField_${idx}" class="form-control" rows="${f.rows || 4}" placeholder="${escapeHtml(f.placeholder || '')}" style="resize:vertical;">${escapeHtml(f.value ?? '')}</textarea>`
+                : `<input id="uiDlgField_${idx}" class="form-control" type="${f.type || 'text'}" value="${escapeHtml(f.value ?? '')}" placeholder="${escapeHtml(f.placeholder || '')}" />`
+              }
             </div>
           `).join('');
 
@@ -200,7 +203,7 @@
 
           function onKey(e) {
             if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
-            else if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName !== 'BUTTON') {
+            else if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName !== 'BUTTON' && document.activeElement.tagName !== 'TEXTAREA') {
               e.preventDefault();
               onOk();
             }

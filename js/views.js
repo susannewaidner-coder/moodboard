@@ -3436,8 +3436,8 @@
                 `).join('')}
               </div>
 
-              <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; align-items:stretch;">
-                <input id="newTodoText" class="form-control" type="text" placeholder="Neue Aufgabe eingeben…" style="flex:2 1 320px; min-width:260px; padding:9px 12px; font-size:0.92rem;" />
+              <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; align-items:flex-start;">
+                <textarea id="newTodoText" class="form-control" rows="2" placeholder="Neue Aufgabe eingeben…" style="flex:2 1 320px; min-width:260px; padding:8px 12px; font-size:0.92rem; resize:vertical;"></textarea>
                 <input id="newTodoCat" class="form-control" list="todoCatDatalist" type="text" placeholder="Bereich/Kategorie" value="${state.todoFilter !== 'Alle' ? escapeHtml(state.todoFilter) : ''}" style="flex:0 1 175px; min-width:140px; padding:9px 10px; font-size:0.86rem;" />
                 <datalist id="todoCatDatalist">
                   ${catList.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
@@ -3451,7 +3451,7 @@
                   <div class="todo-row ${entry.ref.done ? 'done' : ''}" data-todo-id="${entry.ref.id}" data-todo-folder="${entry.folderId}">
                     <input type="checkbox" data-todo-toggle="1" ${entry.ref.done ? 'checked' : ''} />
                     <div style="flex:1; min-width:0;">
-                      <div class="todo-text" style="font-size:0.88rem;">${escapeHtml(entry.ref.text)}</div>
+                      <div class="todo-text" style="font-size:0.88rem; white-space:pre-line;">${escapeHtml(entry.ref.text)}</div>
                       <div style="font-size:0.72rem; color:var(--text-muted);">
                         ${escapeHtml(entry.effectiveCat)}${entry.folderId !== folderId ? ` · 📁 ${escapeHtml(entry.folderName)}` : ''}
                       </div>
@@ -3592,7 +3592,7 @@
             });
             row.querySelector('[data-todo-edit]').addEventListener('click', async () => {
               const res = await uiPromptForm('Aufgabe bearbeiten', [
-                { key: 'text', label: 'Aufgabe', value: todo.text, required: true },
+                { key: 'text', label: 'Aufgabe', type: 'textarea', rows: 4, value: todo.text, required: true },
                 { key: 'category', label: 'Bereich / Kategorie', value: todo.category || 'Allgemein' }
               ]);
               if (!res || !res.text.trim()) return;
