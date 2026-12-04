@@ -857,7 +857,19 @@
         const isInvFolder = isInventoryFolder(folderId);
         const resolvedItems = (content.board.items || []).map((it) => resolveBoardItem(it, folderId));
         const items = sortGalleryItems(resolvedItems.filter(matchesSearch));
-        const docs = (content.driveFiles || []).filter((df) => !df.mimeType.startsWith('image/') && (!state.searchQuery.trim() || df.name.toLowerCase().includes(state.searchQuery.trim().toLowerCase())));
+        const docMetaMap = (content.board && content.board.docMeta) ? content.board.docMeta : {};
+        const docs = (content.driveFiles || []).filter((df) => {
+          if (df.mimeType.startsWith('image/')) return false;
+          const dm = docMetaMap[df.id] || {};
+          return matchesSearch({
+            title: dm.title || df.name,
+            note: dm.note || '',
+            url: dm.url || '',
+            sourceUrl: '',
+            location: dm.location || '',
+            tags: Array.isArray(dm.tags) ? dm.tags : []
+          });
+        });
 
         statsEl.textContent = `${items.length} Elemente · ${docs.length} Drive-Dokumente`;
 
@@ -955,7 +967,7 @@
 
           <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''}">
             ${items.map((item) => renderItemCardHtml(item)).join('')}
-            ${docs.map((df) => renderDriveDocCardHtml(df)).join('')}
+            ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
           </div>
         `;
 
@@ -1155,12 +1167,18 @@
         `;
       }
 
-      function renderDriveDocCardHtml(df) {
+      function renderDriveDocCardHtml(df, folderId = state.activeFolderId) {
         let icon = '📄';
         let label = 'Datei';
         if (df.mimeType.includes('document')) { icon = '📝'; label = 'Google Doc'; }
         else if (df.mimeType.includes('spreadsheet')) { icon = '📊'; label = 'Google Sheet'; }
         else if (df.mimeType.includes('pdf')) { icon = '📕'; label = 'PDF'; }
+
+        const fc = folderId ? state.folderContents[folderId] : null;
+        const dm = (fc && fc.board && fc.board.docMeta && fc.board.docMeta[df.id]) ? fc.board.docMeta[df.id] : {};
+        const displayTitle = dm.title || df.name;
+        const dmTagsHtml = (Array.isArray(dm.tags) ? dm.tags : []).map((t) => `<span class="item-tag-pill">#${escapeHtml(t)}</span>`).join('');
+        const dmLinkUrl = dm.url || '';
 
         const docKey = 'doc:' + df.id;
         const isBulkSel = state.selectedGalleryIds.has(docKey);
@@ -1170,7 +1188,7 @@
           <article class="item-card ${isBulkSel ? 'bulk-selected' : ''}" data-doc-id="${df.id}">
             <a class="item-thumb" data-doc-thumb="${df.id}" href="${escapeHtml(df.webViewLink || '#')}" target="_blank" rel="noopener" style="text-decoration:none;">
               <input type="checkbox" class="item-select-cb" data-select-doc="${df.id}" ${isBulkSel ? 'checked' : ''} title="Auswählen" />
-              ${isPdf ? `<img data-pdf-thumb="${df.id}" src="${cachedPdfThumb ? escapeHtml(cachedPdfThumb) : ''}" alt="${escapeHtml(df.name)}" style="display:${cachedPdfThumb ? 'block' : 'none'}; width:100%; height:100%; object-fit:cover;" />` : ''}
+              ${isPdf ? `<img data-pdf-thumb="${df.id}" src="${cachedPdfThumb ? escapeHtml(cachedPdfThumb) : ''}" alt="${escapeHtml(displayTitle)}" style="display:${cachedPdfThumb ? 'block' : 'none'}; width:100%; height:100%; object-fit:cover;" />` : ''}
               <div class="doc-icon-box" style="${cachedPdfThumb ? 'display:none;' : ''}">
                 <span>${icon}</span>
                 <span class="doc-icon-label">${label}</span>
@@ -1179,13 +1197,16 @@
             </a>
             <div class="item-body">
               <div style="min-width:0; flex:1;">
-                <h3 class="item-title">${escapeHtml(df.name)}</h3>
+                <h3 class="item-title">${escapeHtml(displayTitle)}</h3>
+                ${dm.note ? `<p class="item-note">${escapeHtml(dm.note)}</p>` : ''}
+                ${dm.location ? `<div><span class="item-loc-pill">📍 ${escapeHtml(dm.location)}</span></div>` : ''}
+                ${dmTagsHtml ? `<div class="item-tags">${dmTagsHtml}</div>` : ''}
               </div>
               <div class="item-meta">
-                <span>Google Drive Datei</span>
+                <span>${dmLinkUrl ? `<a href="${escapeHtml(dmLinkUrl)}" target="_blank" rel="noopener" style="color:var(--accent-oak); text-decoration:none;">↗ Quelle</a>` : 'Google Drive Datei'}</span>
                 <div class="item-actions">
                   <a class="btn-icon" href="${escapeHtml(df.webViewLink || '#')}" target="_blank" rel="noopener" title="In Google Drive öffnen">↗</a>
-                  <button class="btn-icon" data-rename-doc="${df.id}" type="button" title="Umbenennen">✎</button>
+                  <button class="btn-icon" data-rename-doc="${df.id}" type="button" title="Metadaten &amp; Namen bearbeiten">✎</button>
                   <button class="btn-icon" data-doc-menu="${df.id}" type="button" title="Weitere Aktionen">⋯</button>
                 </div>
               </div>
@@ -1208,29 +1229,11 @@
         });
 
         container.querySelectorAll('[data-rename-doc]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
+          btn.addEventListener('click', () => {
             const docId = btn.getAttribute('data-rename-doc');
             const fc = state.folderContents[folderId];
             const df = fc ? (fc.driveFiles || []).find((x) => x.id === docId) : null;
-            if (!df) return;
-            const res = await uiPromptForm('Dokument umbenennen', [
-              { key: 'name', label: 'Neuer Name', value: df.name, required: true }
-            ]);
-            if (!res || !res.name.trim() || res.name.trim() === df.name) return;
-            const nextName = res.name.trim();
-            if (state.mode === 'drive') {
-              showSyncStatus('Benenne Datei um…', true);
-              try {
-                await DriveAdapter.renameFile(df.id, nextName);
-              } catch (err) {
-                await uiAlert('Fehler beim Umbenennen: ' + err.message, 'Fehler');
-                showSyncStatus('', false);
-                return;
-              }
-              showSyncStatus('', false);
-            }
-            df.name = nextName;
-            renderMainView();
+            if (df) openDriveDocModal(df, folderId);
           });
         });
 
@@ -1682,6 +1685,40 @@
             renderItemTagPicker();
           });
         });
+      }
+
+      function openDriveDocModal(df, folderId) {
+        if (!df) return;
+        const fc = state.folderContents[folderId];
+        const dm = (fc && fc.board && fc.board.docMeta && fc.board.docMeta[df.id]) ? fc.board.docMeta[df.id] : {};
+        state.editingItem = { _isDriveDoc: true, _driveFile: df, _folderId: folderId };
+        const banner = document.getElementById('itemRefInfoBanner');
+        if (banner) { banner.classList.add('hidden'); banner.style.display = 'none'; }
+        document.getElementById('itemModalTitle').textContent = 'Dokument / PDF bearbeiten';
+        document.getElementById('itemTitleInput').value = dm.title || df.name || '';
+        document.getElementById('itemUrlInput').value = dm.url || '';
+        document.getElementById('itemPreviewInput').value = '';
+        document.getElementById('itemNoteInput').value = dm.note || '';
+        const locSelect = document.getElementById('itemLocationSelect');
+        if (locSelect) {
+          const curLoc = dm.location || '';
+          const locOptions = Array.from(new Set([...state.globalLocations, ...(curLoc ? [curLoc] : [])]));
+          locSelect.innerHTML = `<option value="">— Kein Lagerort —</option>` +
+            locOptions.map((l) => `<option value="${escapeHtml(l)}" ${l === curLoc ? 'selected' : ''}>📍 ${escapeHtml(l)}</option>`).join('');
+        }
+        state.editingItemTags = new Set(Array.isArray(dm.tags) ? dm.tags : []);
+        renderItemTagPicker();
+        document.getElementById('itemPreviewGroup').style.display = 'none';
+        document.getElementById('fetchBookmarkMetaBtn').style.display = 'none';
+        document.getElementById('bookmarkMetaHint').textContent = '';
+        const repGroup = document.getElementById('itemReplaceImageGroup');
+        if (repGroup) repGroup.style.display = 'none';
+        const shop = dm.shopping || { enabled: false, price: '', quantity: 1, status: 'idea' };
+        document.getElementById('itemShopEnabled').checked = !!shop.enabled;
+        document.getElementById('itemShopPrice').value = shop.price || '';
+        document.getElementById('itemShopQty').value = shop.quantity || 1;
+        document.getElementById('itemShopStatus').value = shop.status || 'idea';
+        openModal('itemModal');
       }
 
       function openItemModal(item = null) {
@@ -2312,7 +2349,7 @@
       });
       document.getElementById('addDocBtn').addEventListener('click', createNewGoogleDoc);
 
-      document.getElementById('saveItemBtn').addEventListener('click', () => {
+      document.getElementById('saveItemBtn').addEventListener('click', async () => {
         const title = document.getElementById('itemTitleInput').value.trim();
         const url = document.getElementById('itemUrlInput').value.trim();
         const previewImageUrl = document.getElementById('itemPreviewInput').value.trim();
@@ -2325,6 +2362,27 @@
           quantity: Math.max(1, parseInt(document.getElementById('itemShopQty').value, 10) || 1),
           status: document.getElementById('itemShopStatus').value || 'idea'
         };
+
+        if (state.editingItem && state.editingItem._isDriveDoc) {
+          const df = state.editingItem._driveFile;
+          const fId = state.editingItem._folderId || state.activeFolderId;
+          const fc = state.folderContents[fId];
+          if (fc && df) {
+            if (!fc.board.docMeta) fc.board.docMeta = {};
+            const nextTitle = title || df.name;
+            if (nextTitle && nextTitle !== df.name) {
+              if (state.mode === 'drive') {
+                try { await DriveAdapter.renameFile(df.id, nextTitle); } catch (err) { console.warn(err); }
+              }
+              df.name = nextTitle;
+            }
+            fc.board.docMeta[df.id] = { title: nextTitle, url, note, location, tags, shopping };
+            scheduleBoardSave(fId);
+          }
+          closeModal('itemModal');
+          renderMainView();
+          return;
+        }
 
         if (state.editingItem) {
           if (state.editingItem.type === 'ref') {
