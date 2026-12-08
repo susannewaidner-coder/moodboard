@@ -33,6 +33,7 @@
           if (recTreeEl) recTreeEl.innerHTML = '';
           return;
         }
+        if (typeof saveExpandedFolders === 'function') saveExpandedFolders();
 
         function sortFolderChildren(list, parentId) {
           const order = Array.isArray(state.folderOrder && state.folderOrder[parentId]) ? state.folderOrder[parentId] : null;
@@ -89,6 +90,11 @@
         }
 
         const treesScope = document.querySelector('.sidebar-scroll') || treeEl;
+        if (!window._sidebarScrollRestored && treesScope) {
+          window._sidebarScrollRestored = true;
+          const savedScroll = Number(localStorage.getItem(LS_KEYS.sidebarScroll) || 0);
+          if (savedScroll > 0) requestAnimationFrame(() => { treesScope.scrollTop = savedScroll; });
+        }
         treesScope.querySelectorAll('[data-toggle-folder]').forEach((btn) => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -2050,6 +2056,21 @@
             try { localStorage.setItem('mb_sidebar_sections_collapsed', JSON.stringify(collapsed)); } catch (err) {}
           });
         });
+
+        const sidebarScrollEl = document.querySelector('.sidebar-scroll');
+        if (sidebarScrollEl) {
+          const savedScroll = Number(localStorage.getItem(LS_KEYS.sidebarScroll) || 0);
+          if (savedScroll > 0) {
+            requestAnimationFrame(() => { sidebarScrollEl.scrollTop = savedScroll; });
+          }
+          let scrollSaveTimer = null;
+          sidebarScrollEl.addEventListener('scroll', () => {
+            clearTimeout(scrollSaveTimer);
+            scrollSaveTimer = setTimeout(() => {
+              try { localStorage.setItem(LS_KEYS.sidebarScroll, String(Math.round(sidebarScrollEl.scrollTop))); } catch (err) {}
+            }, 120);
+          }, { passive: true });
+        }
       })();
 
       document.getElementById('themeToggleBtn').addEventListener('click', () => {

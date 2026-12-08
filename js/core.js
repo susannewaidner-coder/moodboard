@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.9';
+      const APP_VERSION = 'v1.1.10';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -16,8 +16,25 @@
         geminiKey: 'mb_gemini_api_key',
         lastFolderId: 'mb_last_folder_id',
         lastView: 'mb_last_view',
-        lastQuickView: 'mb_last_quick_view'
+        lastQuickView: 'mb_last_quick_view',
+        expandedFolders: 'mb_expanded_folders',
+        sidebarScroll: 'mb_sidebar_scroll'
       };
+
+      function loadExpandedFolders() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(LS_KEYS.expandedFolders) || '[]');
+          return Array.isArray(arr) ? new Set(arr) : new Set();
+        } catch (e) {
+          return new Set();
+        }
+      }
+
+      function saveExpandedFolders() {
+        try {
+          localStorage.setItem(LS_KEYS.expandedFolders, JSON.stringify(Array.from(state.expandedFolders)));
+        } catch (e) {}
+      }
 
       const CLIENT_SESSION_ID = 'sess-' + Math.random().toString(36).slice(2, 10);
 
@@ -28,7 +45,7 @@
         tokenClient: null,
         rootFolderId: null,
         folders: [],             // Flache Liste: { id, name, parents: [] }
-        expandedFolders: new Set(),
+        expandedFolders: loadExpandedFolders(),
         activeFolderId: null,
         quickView: null,         // null | 'all' | 'shopping' | 'todos'
         activeView: 'gallery',   // 'gallery' | 'home' | 'canvas' | 'planning'
