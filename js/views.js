@@ -1126,8 +1126,15 @@
             </div>
           ` : ''}
 
-          <div id="galleryDropzone" class="dropzone">
-            <strong>Bilder oder PDFs hier ablegen</strong> oder klicken zum Hochladen (Laptop &amp; Handy-Kamera)
+          <div id="galleryDropzone" class="dropzone ${localStorage.getItem('mb_dropzone_collapsed') === '1' ? 'collapsed' : ''}">
+            <span id="galleryDropzoneLabel" class="dropzone-label">
+              ${localStorage.getItem('mb_dropzone_collapsed') === '1'
+                ? '📤 <strong>Bilder / PDFs hochladen</strong> (ablegen oder klicken)'
+                : '<strong>Bilder oder PDFs hier ablegen</strong> oder klicken zum Hochladen (Laptop &amp; Handy-Kamera)'}
+            </span>
+            <button id="toggleGalleryDropzoneBtn" class="dropzone-toggle-btn" type="button" title="${localStorage.getItem('mb_dropzone_collapsed') === '1' ? 'Upload-Bereich ausklappen' : 'Upload-Bereich einklappen'}">
+              ${localStorage.getItem('mb_dropzone_collapsed') === '1' ? '▾' : '▴'}
+            </button>
           </div>
 
           <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''}">
@@ -1209,6 +1216,23 @@
         bindGalleryFilterControls(container, () => renderGalleryView(container, statsEl, folderId));
 
         const dz = document.getElementById('galleryDropzone');
+        const dzToggleBtn = document.getElementById('toggleGalleryDropzoneBtn');
+        const dzLabel = document.getElementById('galleryDropzoneLabel');
+        if (dzToggleBtn) {
+          dzToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const nextCollapsed = !dz.classList.contains('collapsed');
+            dz.classList.toggle('collapsed', nextCollapsed);
+            localStorage.setItem('mb_dropzone_collapsed', nextCollapsed ? '1' : '0');
+            dzToggleBtn.textContent = nextCollapsed ? '▾' : '▴';
+            dzToggleBtn.title = nextCollapsed ? 'Upload-Bereich ausklappen' : 'Upload-Bereich einklappen';
+            if (dzLabel) {
+              dzLabel.innerHTML = nextCollapsed
+                ? '📤 <strong>Bilder / PDFs hochladen</strong> (ablegen oder klicken)'
+                : '<strong>Bilder oder PDFs hier ablegen</strong> oder klicken zum Hochladen (Laptop &amp; Handy-Kamera)';
+            }
+          });
+        }
         dz.addEventListener('click', () => document.getElementById('fileUploadInput').click());
         dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
         dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));

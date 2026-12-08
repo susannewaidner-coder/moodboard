@@ -640,15 +640,49 @@
     }
 
     .dropzone {
+      position: relative;
       border: 2px dashed var(--border-color);
       border-radius: var(--radius-lg);
-      padding: 28px 20px;
+      padding: 24px 36px;
       text-align: center;
       color: var(--text-secondary);
       background-color: var(--card-subtle);
-      margin-bottom: 20px;
-      transition: border-color 0.2s ease, background-color 0.2s ease;
+      margin-bottom: 16px;
+      transition: border-color 0.2s ease, background-color 0.2s ease, padding 0.15s ease;
       cursor: pointer;
+    }
+
+    .dropzone.collapsed {
+      padding: 7px 36px 7px 14px;
+      text-align: left;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      border-width: 1px;
+      border-radius: var(--radius-md);
+    }
+
+    .dropzone-toggle-btn {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      border: 1px solid var(--border-color);
+      background: var(--card-bg);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      width: 24px;
+      height: 24px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+
+    .dropzone-toggle-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-oak);
     }
 
     .dropzone.dragover {
