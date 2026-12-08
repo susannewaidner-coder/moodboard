@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.5" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.6" />
 </head>
 <body>
   <div class="app-shell">
@@ -67,6 +67,23 @@
         <button class="nav-item" data-quick="todos" type="button">
           <span>☑️</span> <span>Offene To-dos</span>
         </button>
+
+        <div class="sidebar-section-label" style="margin-top:12px;">Einstellungen</div>
+        <button id="navManageTagsBtn" class="nav-item" type="button">
+          <span>🏷️</span> <span>Tags verwalten</span>
+        </button>
+        <button id="navManageLocationsBtn" class="nav-item" type="button">
+          <span>📍</span> <span>Lagerorte verwalten</span>
+        </button>
+        <button id="navRaindropImportBtn" class="nav-item" type="button">
+          <span>📥</span> <span>Raindrop-Import</span>
+        </button>
+        <button id="themeToggleBtn" class="nav-item" type="button" title="Tag-/Abend-Modus wechseln">
+          <span id="themeToggleIcon">☀️</span> <span id="themeToggleLabel">Modus: Tag</span>
+        </button>
+        <button id="openSettingsBtn" class="nav-item" type="button">
+          <span>⚙️</span> <span>Drive &amp; API-Setup</span>
+        </button>
       </div>
 
       <div class="sidebar-footer">
@@ -76,7 +93,6 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button id="authActionBtn" class="btn btn-primary btn-sm" type="button" style="flex:1;">Verbinden</button>
-          <button id="openSettingsBtn" class="btn btn-sm" type="button">⚙️</button>
         </div>
       </div>
     </aside>
@@ -105,7 +121,6 @@
               <button id="geminiPdfBtn" class="tree-menu-item" type="button">📑 Gemini-PDF</button>
             </div>
           </div>
-          <button id="themeToggleBtn" class="btn btn-sm" type="button" title="Tag-/Abend-Modus wechseln">☀️ Tag</button>
         </div>
       </header>
 
@@ -896,9 +911,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.5"></script>
-  <script defer src="js/views.js?v=1.1.5"></script>
-  <script defer src="js/canvas-home.js?v=1.1.5"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.5"></script>
+  <script defer src="js/core.js?v=1.1.6"></script>
+  <script defer src="js/views.js?v=1.1.6"></script>
+  <script defer src="js/canvas-home.js?v=1.1.6"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.6"></script>
 </body>
 </html>

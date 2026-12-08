@@ -1095,14 +1095,6 @@
               ${buildGalleryFilterControlsHtml(false)}
               ${!isInvFolder && !isRecipesFolder(folderId) ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button><button id="openRecipesPickerBtn" class="btn btn-sm" type="button" title="Rezepte hier verknüpfen">🍳 Aus Rezepten</button>' : ''}
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
-              <div class="canvas-options-wrap">
-                <button id="galleryManageBtn" class="btn btn-sm" type="button" title="Tags, Lagerorte &amp; Import">⚙️ Verwalten ▾</button>
-                <div id="galleryManagePopover" class="canvas-options-popover hidden" style="min-width:175px; padding:6px;">
-                  <button id="manageTagsBtn" class="tree-menu-item" type="button">⚙️ Tags verwalten</button>
-                  <button id="manageLocationsBtn" class="tree-menu-item" type="button">📍 Lagerorte verwalten</button>
-                  <button id="openRaindropImportBtn" class="tree-menu-item" type="button">📥 Raindrop-Import</button>
-                </div>
-              </div>
             </div>
 
             ${buildActiveFilterChipsHtml()}
@@ -1184,35 +1176,10 @@
         const bulkDel = document.getElementById('bulkDeleteBtn');
         if (bulkDel) bulkDel.addEventListener('click', () => bulkDeleteItems(folderId));
 
-        const gManageBtn = document.getElementById('galleryManageBtn');
-        const gManagePop = document.getElementById('galleryManagePopover');
-        if (gManageBtn && gManagePop) {
-          gManageBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (window.closeAllAppPopovers) window.closeAllAppPopovers('galleryManagePopover');
-            gManagePop.classList.toggle('hidden');
-          });
-          gManagePop.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (e.target.closest('.tree-menu-item')) gManagePop.classList.add('hidden');
-          });
-        }
-        document.getElementById('manageTagsBtn').addEventListener('click', () => { if (gManagePop) gManagePop.classList.add('hidden'); openTagsManagerModal(); });
-        document.getElementById('manageLocationsBtn').addEventListener('click', () => { if (gManagePop) gManagePop.classList.add('hidden'); openLocationsManagerModal(); });
         const invPickBtn = document.getElementById('openInventoryPickerBtn');
         if (invPickBtn) invPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'inventory'));
         const recPickBtn = document.getElementById('openRecipesPickerBtn');
         if (recPickBtn) recPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'recipes'));
-        document.getElementById('openRaindropImportBtn').addEventListener('click', () => {
-          document.getElementById('raindropCsvInput').value = '';
-          document.getElementById('raindropCsvSummary').textContent = 'Noch keine Datei ausgewählt.';
-          document.getElementById('raindropZipImagesInput').value = '';
-          document.getElementById('raindropZipImagesSummary').textContent = 'Optional: Alle entpackten Bilder aus dem Raindrop-ZIP-Ordner markieren – werden automatisch zugeordnet und in Drive gespeichert.';
-          document.getElementById('startRaindropImportBtn').disabled = true;
-          state.parsedRaindropRows = null;
-          state.raindropLocalImages = new Map();
-          openModal('raindropImportModal');
-        });
         bindGalleryFilterControls(container, () => renderGalleryView(container, statsEl, folderId));
 
         const dz = document.getElementById('galleryDropzone');
@@ -2022,7 +1989,10 @@
         const isEvening = mode === 'evening';
         document.documentElement.classList.toggle('evening-mode', isEvening);
         document.body.classList.toggle('evening-mode', isEvening);
-        document.getElementById('themeToggleBtn').textContent = isEvening ? '🌙 Abend' : '☀️ Tag';
+        const iconEl = document.getElementById('themeToggleIcon');
+        const labelEl = document.getElementById('themeToggleLabel');
+        if (iconEl) iconEl.textContent = isEvening ? '🌙' : '☀️';
+        if (labelEl) labelEl.textContent = isEvening ? 'Modus: Abend' : 'Modus: Tag';
         localStorage.setItem(LS_KEYS.theme, mode);
       }
 
@@ -2056,9 +2026,37 @@
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const next = document.body.classList.contains('evening-mode') ? 'day' : 'evening';
         applyTheme(next);
+        closeMobileSidebar();
+      });
+
+      document.getElementById('navManageTagsBtn').addEventListener('click', () => {
+        closeMobileSidebar();
+        openTagsManagerModal();
+      });
+
+      document.getElementById('navManageLocationsBtn').addEventListener('click', () => {
+        closeMobileSidebar();
+        openLocationsManagerModal();
+      });
+
+      document.getElementById('navRaindropImportBtn').addEventListener('click', async () => {
+        closeMobileSidebar();
+        if (!state.activeFolderId) {
+          await uiAlert('Bitte wähle zuerst einen Ziel-Ordner im Navigationsmenü aus.');
+          return;
+        }
+        document.getElementById('raindropCsvInput').value = '';
+        document.getElementById('raindropCsvSummary').textContent = 'Noch keine Datei ausgewählt.';
+        document.getElementById('raindropZipImagesInput').value = '';
+        document.getElementById('raindropZipImagesSummary').textContent = 'Optional: Alle entpackten Bilder aus dem Raindrop-ZIP-Ordner markieren – werden automatisch zugeordnet und in Drive gespeichert.';
+        document.getElementById('startRaindropImportBtn').disabled = true;
+        state.parsedRaindropRows = null;
+        state.raindropLocalImages = new Map();
+        openModal('raindropImportModal');
       });
 
       document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        closeMobileSidebar();
         const s = getSettings();
         document.getElementById('clientIdInput').value = s.clientId;
         document.getElementById('rootFolderInput').value = s.rootName;
@@ -3331,7 +3329,7 @@
           if (exceptId !== 'tagFilterPopover') state.tagDropdownOpen = false;
           if (exceptId !== 'locationFilterPopover') state.locationDropdownOpen = false;
           if (exceptId !== 'todoHiddenPopover') state._todoHiddenPopoverOpen = false;
-          ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover', 'topbarMorePopover', 'galleryManagePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'selCropPopover'].forEach((pid) => {
+          ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover', 'topbarMorePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'selCropPopover'].forEach((pid) => {
             if (pid === exceptId) return;
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');
