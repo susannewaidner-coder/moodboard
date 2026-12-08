@@ -3469,7 +3469,7 @@
           if (exceptId !== 'tagFilterPopover') state.tagDropdownOpen = false;
           if (exceptId !== 'locationFilterPopover') state.locationDropdownOpen = false;
           if (exceptId !== 'todoHiddenPopover') state._todoHiddenPopoverOpen = false;
-          ['tagFilterPopover', 'locationFilterPopover', 'todoHiddenPopover', 'topbarMorePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'selCropPopover'].forEach((pid) => {
+          ['todoHiddenPopover', 'topbarMorePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'selCropPopover'].forEach((pid) => {
             if (pid === exceptId) return;
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');

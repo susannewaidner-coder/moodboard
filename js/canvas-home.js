@@ -456,12 +456,6 @@
               <button id="canvasLockBtn" class="btn btn-sm ${state.canvasLocked ? 'btn-oak' : ''}" type="button" title="Verschieben sperren/entsperren">
                 ${state.canvasLocked ? '🔒' : '🔓'}
               </button>
-
-              <div class="pill-group" style="padding:2px;">
-                <button id="canvasZoomOutBtn" class="pill-btn" type="button" title="Verkleinern">－</button>
-                <button id="canvasResetViewBtn" class="pill-btn" type="button" title="Zoom auf 100 % zurücksetzen und nach oben links scrollen" style="font-size:0.76rem; padding:0 6px;">${Math.round(state.canvasZoom * 100)} %</button>
-                <button id="canvasZoomInBtn" class="pill-btn" type="button" title="Vergrößern">＋</button>
-              </div>
             </div>
 
             <div class="canvas-toolbar-group">
@@ -501,11 +495,6 @@
                     </div>
                   </div>
                   <div>
-                    <div style="font-size:0.74rem; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Raster &amp; Ausrichtung</div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                      <button id="canvasGridBtn" class="btn btn-sm ${showGrid ? '' : 'btn-oak'}" type="button" style="flex:1;">${showGrid ? 'Raster: An' : 'Raster: Aus'}</button>
-                      <button id="canvasSnapBtn" class="btn btn-sm ${snapToGrid ? 'btn-oak' : ''}" type="button" style="flex:1;" title="Beim Verschieben und Skalieren am 12px-Raster einrasten">${snapToGrid ? '🧲 Snap: An' : '🧲 Snap: Aus'}</button>
-                    </div>
                     <button id="canvasAutoLayoutBtn" class="btn btn-sm" type="button" style="width:100%; margin-bottom:8px;" title="Richtet alle Kacheln sauber im Raster an">📐 Alle Kacheln neu anordnen</button>
                   </div>
                   <div>
@@ -519,15 +508,40 @@
 
               <button id="canvasAiLayoutBtn" class="btn btn-sm" type="button" title="KI-Layout-Vorschlag im Editorial-/Collage-Stil erstellen">🪄 KI-Layout</button>
               <button id="canvasTemplatesBtn" class="btn btn-sm" type="button" title="Moodboard als Template speichern oder Template laden">📑 Templates</button>
-              <button id="canvasCollageBtn" class="btn btn-sm ${collageMode ? 'btn-oak' : ''}" type="button" title="Blendet Titel, Links und Raster für den sauberen Collage-Look aus">🖼️ Collage</button>
-            </div>
-
-            <div class="canvas-toolbar-group">
               <button id="canvasExportPngBtn" class="btn btn-sm" type="button" title="Moodboard als PNG-Bild herunterladen">📸 PNG</button>
-              <button id="canvasSplitBtn" class="btn btn-sm ${state.canvasSplitOpen ? 'btn-primary' : ''}" type="button">📋 Planung</button>
-              <button id="canvasFullscreenBtn" class="btn btn-sm ${state.canvasFullscreen ? 'btn-primary' : ''}" type="button" title="Moodboard auf ganzes Browserfenster vergrößern">
-                ${state.canvasFullscreen ? '✕' : '⛶'}
-              </button>
+
+              <div class="canvas-options-wrap">
+                <button id="canvasViewMenuBtn" class="btn btn-sm ${(collageMode || state.canvasSplitOpen || state.canvasFullscreen || snapToGrid || !showGrid) ? 'btn-oak' : ''}" type="button">👁️ Ansicht ▾</button>
+                <div id="canvasViewMenuPopover" class="canvas-options-popover hidden" style="min-width:215px; padding:10px; right:0; left:auto;">
+                  <div>
+                    <div style="font-size:0.74rem; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Zoom</div>
+                    <div class="pill-group" style="padding:2px; width:100%; justify-content:space-between;">
+                      <button id="canvasZoomOutBtn" class="pill-btn" type="button" title="Verkleinern" style="flex:1;">－</button>
+                      <button id="canvasResetViewBtn" class="pill-btn" type="button" title="Zoom auf 100 % zurücksetzen und nach oben links scrollen" style="font-size:0.76rem; padding:0 8px; flex:1;">${Math.round(state.canvasZoom * 100)} %</button>
+                      <button id="canvasZoomInBtn" class="pill-btn" type="button" title="Vergrößern" style="flex:1;">＋</button>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="font-size:0.74rem; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Hilfslinien &amp; Einrasten</div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button id="canvasGridBtn" class="btn btn-sm ${showGrid ? '' : 'btn-oak'}" type="button" style="flex:1;">${showGrid ? 'Raster: An' : 'Raster: Aus'}</button>
+                      <button id="canvasSnapBtn" class="btn btn-sm ${snapToGrid ? 'btn-oak' : ''}" type="button" style="flex:1;" title="Beim Verschieben und Skalieren am 12px-Raster einrasten">${snapToGrid ? '🧲 Snap: An' : '🧲 Snap: Aus'}</button>
+                    </div>
+                  </div>
+                  <div style="display:flex; flex-direction:column; gap:2px; border-top:1px solid var(--border-color); padding-top:6px;">
+                    <button id="canvasCollageBtn" class="tree-menu-item" type="button" title="Blendet Titel, Links und Raster für den sauberen Collage-Look aus">
+                      <span>🖼️</span> <span style="flex:1;">Collage-Modus</span> <span>${collageMode ? '✓' : ''}</span>
+                    </button>
+                    <button id="canvasSplitBtn" class="tree-menu-item" type="button">
+                      <span>📋</span> <span style="flex:1;">Planung (Split-View)</span> <span>${state.canvasSplitOpen ? '✓' : ''}</span>
+                    </button>
+                    <button id="canvasFullscreenBtn" class="tree-menu-item" type="button" title="Moodboard auf ganzes Browserfenster vergrößern">
+                      <span>${state.canvasFullscreen ? '✕' : '⛶'}</span> <span style="flex:1;">${state.canvasFullscreen ? 'Vollbild beenden' : 'Vollbild'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              ${state.canvasFullscreen ? '<button id="canvasFullscreenQuickExitBtn" class="btn btn-primary btn-sm" type="button" title="Vollbild beenden">✕</button>' : ''}
             </div>
           </div>
 
@@ -1494,6 +1508,24 @@
           addMenuPop.classList.toggle('hidden');
         });
         addMenuPop.addEventListener('click', (e) => e.stopPropagation());
+
+        const viewMenuBtn = document.getElementById('canvasViewMenuBtn');
+        const viewMenuPop = document.getElementById('canvasViewMenuPopover');
+        if (viewMenuBtn && viewMenuPop) {
+          viewMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasViewMenuPopover');
+            viewMenuPop.classList.toggle('hidden');
+          });
+          viewMenuPop.addEventListener('click', (e) => e.stopPropagation());
+        }
+        const fsQuickExitBtn = document.getElementById('canvasFullscreenQuickExitBtn');
+        if (fsQuickExitBtn) {
+          fsQuickExitBtn.addEventListener('click', () => {
+            state.canvasFullscreen = false;
+            renderCanvasView(container, statsEl, folderId);
+          });
+        }
 
         if (state.canvasSplitOpen) {
           const splitEl = document.getElementById('canvasSplitPanel');
