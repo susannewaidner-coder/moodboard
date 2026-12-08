@@ -21,7 +21,13 @@
         const recRootOpenEl = document.getElementById('sidebarRecipesRootOpen');
         if (recRootOpenEl) recRootOpenEl.style.color = (!state.quickView && state.activeFolderId === state.recipesRootId) ? 'var(--accent-oak)' : '';
 
-        if (state.mode === 'unauthenticated') {
+        const isAuth = state.mode !== 'unauthenticated';
+        ['navManageTagsBtn', 'navManageLocationsBtn', 'navRaindropImportBtn'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = isAuth ? '' : 'none';
+        });
+
+        if (!isAuth) {
           treeEl.innerHTML = '<div style="padding:8px 10px; font-size:0.82rem; color:var(--text-muted);">Verbinde Google Drive oder starte den Demo-Modus.</div>';
           if (invTreeEl) invTreeEl.innerHTML = '';
           if (recTreeEl) recTreeEl.innerHTML = '';
