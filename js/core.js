@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.0';
+      const APP_VERSION = 'v1.1.1';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -362,18 +362,24 @@
         },
 
         async listAllSubfolders(rootId) {
-          // Lädt rekursiv alle Ordner unterhalb von rootId
+          // Lädt rekursiv alle Ordner unterhalb von rootId ebenenweise parallel
           const all = [];
-          const queue = [rootId];
-          while (queue.length > 0) {
-            const parentId = queue.shift();
-            const q = encodeURIComponent(`'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-            const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&fields=files(id,name,parents)&orderBy=name`);
-            const data = await res.json();
-            for (const f of (data.files || [])) {
-              all.push(f);
-              queue.push(f.id);
+          let level = [rootId];
+          while (level.length > 0) {
+            const levelResults = await Promise.all(level.map(async (parentId) => {
+              const q = encodeURIComponent(`'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+              const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&fields=files(id,name,parents)&orderBy=name`);
+              const data = await res.json();
+              return data.files || [];
+            }));
+            const nextLevel = [];
+            for (const files of levelResults) {
+              for (const f of files) {
+                all.push(f);
+                nextLevel.push(f.id);
+              }
             }
+            level = nextLevel;
           }
           return all;
         },
@@ -542,43 +548,52 @@
         try {
           const files = await DriveAdapter.listFolderFiles(state.rootFolderId);
           const tagFile = files.find((f) => f.name === 'tags.json');
-          if (tagFile) {
-            state.tagsFileId = tagFile.id;
-            const data = await DriveAdapter.downloadJson(tagFile.id);
-            if (Array.isArray(data.tags)) state.globalTags = data.tags;
-          } else {
-            await saveGlobalTags();
-          }
-
           const locFile = files.find((f) => f.name === 'locations.json');
-          if (locFile) {
-            state.locationsFileId = locFile.id;
-            const data = await DriveAdapter.downloadJson(locFile.id);
-            if (Array.isArray(data.locations)) state.globalLocations = data.locations;
-          } else {
-            await saveGlobalLocations();
-          }
-
           const iconFile = files.find((f) => f.name === 'folder_icons.json');
-          if (iconFile) {
-            state.folderIconsFileId = iconFile.id;
-            const data = await DriveAdapter.downloadJson(iconFile.id);
-            if (data && typeof data.icons === 'object' && data.icons) state.folderIcons = data.icons;
-          }
-
           const tplFile = files.find((f) => f.name === 'templates.json');
-          if (tplFile) {
-            state.templatesFileId = tplFile.id;
-            const data = await DriveAdapter.downloadJson(tplFile.id);
-            if (Array.isArray(data.templates)) state.boardTemplates = data.templates;
-          }
-
           const orderFile = files.find((f) => f.name === 'folder_order.json');
-          if (orderFile) {
-            state.folderOrderFileId = orderFile.id;
-            const data = await DriveAdapter.downloadJson(orderFile.id);
-            if (data && typeof data.order === 'object' && data.order) state.folderOrder = data.order;
-          }
+
+          await Promise.all([
+            (async () => {
+              if (tagFile) {
+                state.tagsFileId = tagFile.id;
+                const data = await DriveAdapter.downloadJson(tagFile.id);
+                if (Array.isArray(data.tags)) state.globalTags = data.tags;
+              } else {
+                await saveGlobalTags();
+              }
+            })(),
+            (async () => {
+              if (locFile) {
+                state.locationsFileId = locFile.id;
+                const data = await DriveAdapter.downloadJson(locFile.id);
+                if (Array.isArray(data.locations)) state.globalLocations = data.locations;
+              } else {
+                await saveGlobalLocations();
+              }
+            })(),
+            (async () => {
+              if (iconFile) {
+                state.folderIconsFileId = iconFile.id;
+                const data = await DriveAdapter.downloadJson(iconFile.id);
+                if (data && typeof data.icons === 'object' && data.icons) state.folderIcons = data.icons;
+              }
+            })(),
+            (async () => {
+              if (tplFile) {
+                state.templatesFileId = tplFile.id;
+                const data = await DriveAdapter.downloadJson(tplFile.id);
+                if (Array.isArray(data.templates)) state.boardTemplates = data.templates;
+              }
+            })(),
+            (async () => {
+              if (orderFile) {
+                state.folderOrderFileId = orderFile.id;
+                const data = await DriveAdapter.downloadJson(orderFile.id);
+                if (data && typeof data.order === 'object' && data.order) state.folderOrder = data.order;
+              }
+            })()
+          ]);
         } catch (e) {
           console.warn('Root-Metadaten konnten nicht geladen werden:', e);
         }
@@ -870,22 +885,24 @@
         try {
           const { rootName } = getSettings();
           state.rootFolderId = await DriveAdapter.ensureRootFolder(rootName);
-          await loadRootMetadataDrive();
-          state.folders = await DriveAdapter.listAllSubfolders(state.rootFolderId);
+          const [, loadedFolders] = await Promise.all([
+            loadRootMetadataDrive(),
+            DriveAdapter.listAllSubfolders(state.rootFolderId)
+          ]);
+          state.folders = loadedFolders;
           state.expandedFolders.add(state.rootFolderId);
 
           let invFolder = state.folders.find((f) => f.name === '_Inventory' && (f.parents || []).includes(state.rootFolderId));
-          if (!invFolder) {
-            invFolder = await DriveAdapter.createFolder(state.rootFolderId, '_Inventory');
-            state.folders.push(invFolder);
-          }
-          state.inventoryRootId = invFolder.id;
-
           let recFolder = state.folders.find((f) => f.name === '_Recipes' && (f.parents || []).includes(state.rootFolderId));
-          if (!recFolder) {
-            recFolder = await DriveAdapter.createFolder(state.rootFolderId, '_Recipes');
-            state.folders.push(recFolder);
+          const missingSystem = [];
+          if (!invFolder) {
+            missingSystem.push(DriveAdapter.createFolder(state.rootFolderId, '_Inventory').then((f) => { invFolder = f; state.folders.push(f); }));
           }
+          if (!recFolder) {
+            missingSystem.push(DriveAdapter.createFolder(state.rootFolderId, '_Recipes').then((f) => { recFolder = f; state.folders.push(f); }));
+          }
+          if (missingSystem.length > 0) await Promise.all(missingSystem);
+          state.inventoryRootId = invFolder.id;
           state.recipesRootId = recFolder.id;
 
           const savedFolderId = localStorage.getItem(LS_KEYS.lastFolderId);
@@ -906,16 +923,17 @@
             curr = state.folders.find((f) => f.id === curr.parents[0]);
           }
 
-          renderSidebar();
-          if (state.activeFolderId) {
-            await openFolder(state.activeFolderId);
-          } else {
-            renderMainView();
-          }
           if (savedQuick) {
             state.quickView = savedQuick;
             renderSidebar();
             renderMainView();
+          } else {
+            renderSidebar();
+            if (state.activeFolderId) {
+              await openFolder(state.activeFolderId);
+            } else {
+              renderMainView();
+            }
           }
         } catch (err) {
           console.error(err);
