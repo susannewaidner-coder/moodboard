@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.10';
+      const APP_VERSION = 'v1.1.11';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -91,6 +91,16 @@
         recipesRootId: null,
         activeTagFilters: new Set(),
         activeLocationFilters: new Set(),
+        galleryFilters: {
+          type: 'all',          // 'all' | 'image' | 'bookmark' | 'ref'
+          shopStatus: 'all',    // 'all' | 'shopping' | 'idea' | 'ordered' | 'bought'
+          canvasState: 'all',   // 'all' | 'visible' | 'hidden'
+          priceMin: '',
+          priceMax: '',
+          tagMatchMode: 'all',  // 'all' | 'any'
+          onlyWithoutTags: false,
+          onlyWithoutLocation: false
+        },
         editingItemTags: new Set(),
         editingItemLocation: '',
         gallerySort: 'newest',

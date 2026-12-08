@@ -784,11 +784,74 @@
         }
       }
 
+      function countActiveGalleryFilters(includeScope = false) {
+        const gf = state.galleryFilters || {};
+        let count = state.activeTagFilters.size + state.activeLocationFilters.size;
+        if (gf.type && gf.type !== 'all') count++;
+        if (gf.shopStatus && gf.shopStatus !== 'all') count++;
+        if (gf.canvasState && gf.canvasState !== 'all') count++;
+        if (gf.priceMin !== '' && gf.priceMin !== undefined) count++;
+        if (gf.priceMax !== '' && gf.priceMax !== undefined) count++;
+        if (gf.onlyWithoutTags) count++;
+        if (gf.onlyWithoutLocation) count++;
+        if (includeScope && (state.allItemsScope || 'all') !== 'all') count++;
+        return count;
+      }
+
+      function resetAllGalleryFilters() {
+        state.activeTagFilters.clear();
+        state.activeLocationFilters.clear();
+        state.allItemsScope = 'all';
+        state.galleryFilters = {
+          type: 'all',
+          shopStatus: 'all',
+          canvasState: 'all',
+          priceMin: '',
+          priceMax: '',
+          tagMatchMode: 'all',
+          onlyWithoutTags: false,
+          onlyWithoutLocation: false
+        };
+      }
+
       function matchesSearch(item) {
+        const gf = state.galleryFilters || {};
+        if (gf.type === 'image' && (item.type !== 'image' || item.isRef)) return false;
+        if (gf.type === 'bookmark' && (item.type !== 'bookmark' || item.isRef)) return false;
+        if (gf.type === 'ref' && !item.isRef) return false;
+
+        if (gf.shopStatus && gf.shopStatus !== 'all') {
+          if (!item.shopping || !item.shopping.enabled) return false;
+          if (gf.shopStatus !== 'shopping' && (item.shopping.status || 'idea') !== gf.shopStatus) return false;
+        }
+
+        if (gf.canvasState === 'visible' && item.canvasHidden) return false;
+        if (gf.canvasState === 'hidden' && !item.canvasHidden) return false;
+
+        const hasMin = gf.priceMin !== '' && gf.priceMin !== undefined && !Number.isNaN(Number(gf.priceMin));
+        const hasMax = gf.priceMax !== '' && gf.priceMax !== undefined && !Number.isNaN(Number(gf.priceMax));
+        if (hasMin || hasMax) {
+          if (!item.shopping || !item.shopping.enabled) return false;
+          const p = Number(item.shopping.price || 0);
+          if (hasMin && p < Number(gf.priceMin)) return false;
+          if (hasMax && p > Number(gf.priceMax)) return false;
+        }
+
+        if (gf.onlyWithoutTags && (item.tags || []).length > 0) return false;
+        if (gf.onlyWithoutLocation && item.location && String(item.location).trim()) return false;
+
         if (state.activeTagFilters.size > 0) {
           const itemTagsLower = new Set((item.tags || []).map((t) => t.toLowerCase()));
-          for (const reqTag of state.activeTagFilters) {
-            if (!itemTagsLower.has(reqTag.toLowerCase())) return false;
+          if (gf.tagMatchMode === 'any') {
+            let anyMatch = false;
+            for (const reqTag of state.activeTagFilters) {
+              if (itemTagsLower.has(reqTag.toLowerCase())) { anyMatch = true; break; }
+            }
+            if (!anyMatch) return false;
+          } else {
+            for (const reqTag of state.activeTagFilters) {
+              if (!itemTagsLower.has(reqTag.toLowerCase())) return false;
+            }
           }
         }
         if (state.activeLocationFilters.size > 0) {
@@ -825,57 +888,15 @@
       }
 
       function buildGalleryFilterControlsHtml(includeScopeSelect = false) {
-        const curScope = state.allItemsScope || 'all';
+        const activeCount = countActiveGalleryFilters(includeScopeSelect);
         return `
           <div class="pill-group">
             <button class="pill-btn ${state.galleryMode === 'grid' ? 'active' : ''}" data-gmode="grid" type="button">Kacheln</button>
             <button class="pill-btn ${state.galleryMode === 'list' ? 'active' : ''}" data-gmode="list" type="button">Liste</button>
           </div>
-          ${includeScopeSelect ? `
-            <select id="allItemsScopeSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Bereich filtern">
-              <option value="all" ${curScope === 'all' ? 'selected' : ''}>Alle Bereiche</option>
-              <option value="projects" ${curScope === 'projects' ? 'selected' : ''}>📁 Nur Projekte</option>
-              <option value="inventory" ${curScope === 'inventory' ? 'selected' : ''}>📦 Nur Inventar</option>
-              <option value="recipes" ${curScope === 'recipes' ? 'selected' : ''}>🍳 Nur Rezepte</option>
-              <option value="noDriveImg" ${curScope === 'noDriveImg' ? 'selected' : ''}>⚠️ Ohne Drive-Bild</option>
-            </select>
-          ` : ''}
-          <div class="tag-filter-wrap">
-            <button id="toggleTagFilterBtn" class="btn btn-sm ${state.activeTagFilters.size > 0 ? 'btn-oak' : ''}" type="button">
-              🏷️ Tags${state.activeTagFilters.size > 0 ? ` (${state.activeTagFilters.size})` : ''} ▾
-            </button>
-            <div id="tagFilterPopover" class="tag-filter-popover ${state.tagDropdownOpen ? '' : 'hidden'}">
-              <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px;">
-                <strong style="font-size:0.78rem;">Tags filtern</strong>
-                ${state.activeTagFilters.size > 0 ? '<button id="clearTagFiltersBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.72rem;" type="button">Zurücksetzen</button>' : ''}
-              </div>
-              ${state.globalTags.map((tag) => `
-                <label class="tag-filter-option">
-                  <input type="checkbox" data-tag-filter="${escapeHtml(tag)}" ${state.activeTagFilters.has(tag) ? 'checked' : ''} />
-                  <span>#${escapeHtml(tag)}</span>
-                </label>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="tag-filter-wrap">
-            <button id="toggleLocationFilterBtn" class="btn btn-sm ${state.activeLocationFilters.size > 0 ? 'btn-oak' : ''}" type="button">
-              📍 Lagerort${state.activeLocationFilters.size > 0 ? ` (${state.activeLocationFilters.size})` : ''} ▾
-            </button>
-            <div id="locationFilterPopover" class="tag-filter-popover ${state.locationDropdownOpen ? '' : 'hidden'}">
-              <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 4px 6px; border-bottom:1px solid var(--border-color); margin-bottom:4px;">
-                <strong style="font-size:0.78rem;">Lagerort filtern</strong>
-                ${state.activeLocationFilters.size > 0 ? '<button id="clearLocationFiltersBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.72rem;" type="button">Zurücksetzen</button>' : ''}
-              </div>
-              ${state.globalLocations.map((loc) => `
-                <label class="tag-filter-option">
-                  <input type="checkbox" data-loc-filter="${escapeHtml(loc)}" ${state.activeLocationFilters.has(loc) ? 'checked' : ''} />
-                  <span>📍 ${escapeHtml(loc)}</span>
-                </label>
-              `).join('')}
-            </div>
-          </div>
-
+          <button id="openGalleryFilterBtn" class="btn btn-sm ${activeCount > 0 ? 'btn-oak' : ''}" type="button" title="Filter öffnen">
+            🔍 Filter${activeCount > 0 ? ` (${activeCount})` : ''}
+          </button>
           <select id="gallerySortSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Sortierung">
             <option value="newest" ${state.gallerySort === 'newest' ? 'selected' : ''}>Sortierung: Standard</option>
             <option value="title_asc" ${state.gallerySort === 'title_asc' ? 'selected' : ''}>Titel (A–Z)</option>
@@ -886,28 +907,126 @@
         `;
       }
 
-      function buildActiveFilterChipsHtml() {
-        if (state.activeTagFilters.size === 0 && state.activeLocationFilters.size === 0) return '';
-        return `
-          <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
-            ${Array.from(state.activeTagFilters).map((t) => `
-              <button class="pill-btn active" data-remove-tag-chip="${escapeHtml(t)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">#${escapeHtml(t)} ✕</button>
-            `).join('')}
-            ${Array.from(state.activeLocationFilters).map((l) => `
-              <button class="pill-btn active" data-remove-loc-chip="${escapeHtml(l)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">📍 ${escapeHtml(l)} ✕</button>
-            `).join('')}
-          </div>
-        `;
+      function buildActiveFilterChipsHtml(includeScope = false) {
+        if (countActiveGalleryFilters(includeScope) === 0) return '';
+        const gf = state.galleryFilters || {};
+        const typeLabels = { image: '🖼️ Nur Bilder', bookmark: '🔗 Nur Bookmarks', ref: '🔗 Verknüpfungen' };
+        const shopLabels = { shopping: '🛒 Einkaufsliste', idea: '💡 Idee', ordered: '📦 Bestellt', bought: '✅ Vorhanden' };
+        const canvasLabels = { visible: '🎨 Auf Moodboard', hidden: '🙈 Ausgeblendet' };
+        const scopeLabels = { projects: '📁 Nur Projekte', inventory: '📦 Nur Inventar', recipes: '🍳 Nur Rezepte', noDriveImg: '⚠️ Ohne Drive-Bild' };
+        const chips = [];
+        if (includeScope && state.allItemsScope && state.allItemsScope !== 'all') {
+          chips.push(`<button class="pill-btn active" data-remove-gf="scope" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">${scopeLabels[state.allItemsScope] || escapeHtml(state.allItemsScope)} ✕</button>`);
+        }
+        if (gf.type && gf.type !== 'all') {
+          chips.push(`<button class="pill-btn active" data-remove-gf="type" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">${typeLabels[gf.type]} ✕</button>`);
+        }
+        if (gf.shopStatus && gf.shopStatus !== 'all') {
+          chips.push(`<button class="pill-btn active" data-remove-gf="shopStatus" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">${shopLabels[gf.shopStatus]} ✕</button>`);
+        }
+        if (gf.canvasState && gf.canvasState !== 'all') {
+          chips.push(`<button class="pill-btn active" data-remove-gf="canvasState" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">${canvasLabels[gf.canvasState]} ✕</button>`);
+        }
+        if (gf.priceMin !== '' && gf.priceMin !== undefined) {
+          chips.push(`<button class="pill-btn active" data-remove-gf="priceMin" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">ab ${escapeHtml(gf.priceMin)} € ✕</button>`);
+        }
+        if (gf.priceMax !== '' && gf.priceMax !== undefined) {
+          chips.push(`<button class="pill-btn active" data-remove-gf="priceMax" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">bis ${escapeHtml(gf.priceMax)} € ✕</button>`);
+        }
+        if (gf.onlyWithoutTags) {
+          chips.push(`<button class="pill-btn active" data-remove-gf="onlyWithoutTags" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">Ohne Tags ✕</button>`);
+        }
+        if (gf.onlyWithoutLocation) {
+          chips.push(`<button class="pill-btn active" data-remove-gf="onlyWithoutLocation" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">Ohne Lagerort ✕</button>`);
+        }
+        Array.from(state.activeTagFilters).forEach((t) => {
+          chips.push(`<button class="pill-btn active" data-remove-tag-chip="${escapeHtml(t)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">#${escapeHtml(t)} ✕</button>`);
+        });
+        Array.from(state.activeLocationFilters).forEach((l) => {
+          chips.push(`<button class="pill-btn active" data-remove-loc-chip="${escapeHtml(l)}" type="button" style="border:1px solid var(--accent-oak); font-size:0.74rem;">📍 ${escapeHtml(l)} ✕</button>`);
+        });
+        chips.push(`<button id="clearAllGalleryFiltersBtn" class="pill-btn" type="button" style="font-size:0.74rem;">✕ Zurücksetzen</button>`);
+        return `<div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">${chips.join('')}</div>`;
       }
 
-      function bindGalleryFilterControls(container, onUpdate) {
-        const scopeSel = document.getElementById('allItemsScopeSelect');
-        if (scopeSel) {
-          scopeSel.addEventListener('change', (e) => {
-            state.allItemsScope = e.target.value;
-            onUpdate();
+      function openGalleryFilterModal(includeScopeSelect, onUpdate) {
+        const gf = state.galleryFilters || {};
+        const scopeGroup = document.getElementById('gfScopeGroup');
+        if (scopeGroup) scopeGroup.classList.toggle('hidden', !includeScopeSelect);
+        document.getElementById('gfScopeSelect').value = state.allItemsScope || 'all';
+        document.getElementById('gfTypeSelect').value = gf.type || 'all';
+        document.getElementById('gfShopSelect').value = gf.shopStatus || 'all';
+        document.getElementById('gfCanvasSelect').value = gf.canvasState || 'all';
+        document.getElementById('gfPriceMin').value = gf.priceMin ?? '';
+        document.getElementById('gfPriceMax').value = gf.priceMax ?? '';
+        document.getElementById('gfWithoutTagsCb').checked = !!gf.onlyWithoutTags;
+        document.getElementById('gfWithoutLocationCb').checked = !!gf.onlyWithoutLocation;
+        document.getElementById('gfTagMatchMode').value = gf.tagMatchMode || 'all';
+
+        const draftTags = new Set(state.activeTagFilters);
+        const draftLocs = new Set(state.activeLocationFilters);
+
+        const renderDraftLists = () => {
+          const tagsBox = document.getElementById('gfTagsList');
+          tagsBox.innerHTML = state.globalTags.map((tag) => {
+            const active = draftTags.has(tag);
+            return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-gf-tag="${escapeHtml(tag)}" style="border:1px solid ${active ? 'var(--accent-oak)' : 'var(--border-color)'}; font-size:0.78rem;">#${escapeHtml(tag)}</button>`;
+          }).join('');
+          tagsBox.querySelectorAll('[data-gf-tag]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const t = btn.getAttribute('data-gf-tag');
+              if (draftTags.has(t)) draftTags.delete(t);
+              else draftTags.add(t);
+              renderDraftLists();
+            });
           });
-        }
+
+          const locsBox = document.getElementById('gfLocationsList');
+          locsBox.innerHTML = state.globalLocations.map((loc) => {
+            const active = draftLocs.has(loc);
+            return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-gf-loc="${escapeHtml(loc)}" style="border:1px solid ${active ? 'var(--accent-oak)' : 'var(--border-color)'}; font-size:0.78rem;">📍 ${escapeHtml(loc)}</button>`;
+          }).join('');
+          locsBox.querySelectorAll('[data-gf-loc]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const l = btn.getAttribute('data-gf-loc');
+              if (draftLocs.has(l)) draftLocs.delete(l);
+              else draftLocs.add(l);
+              renderDraftLists();
+            });
+          });
+        };
+        renderDraftLists();
+
+        document.getElementById('gfResetBtn').onclick = () => {
+          resetAllGalleryFilters();
+          closeModal('galleryFilterModal');
+          onUpdate();
+        };
+
+        document.getElementById('gfApplyBtn').onclick = () => {
+          if (includeScopeSelect) {
+            state.allItemsScope = document.getElementById('gfScopeSelect').value || 'all';
+          }
+          state.galleryFilters = {
+            type: document.getElementById('gfTypeSelect').value || 'all',
+            shopStatus: document.getElementById('gfShopSelect').value || 'all',
+            canvasState: document.getElementById('gfCanvasSelect').value || 'all',
+            priceMin: document.getElementById('gfPriceMin').value.trim(),
+            priceMax: document.getElementById('gfPriceMax').value.trim(),
+            tagMatchMode: document.getElementById('gfTagMatchMode').value || 'all',
+            onlyWithoutTags: document.getElementById('gfWithoutTagsCb').checked,
+            onlyWithoutLocation: document.getElementById('gfWithoutLocationCb').checked
+          };
+          state.activeTagFilters = draftTags;
+          state.activeLocationFilters = draftLocs;
+          closeModal('galleryFilterModal');
+          onUpdate();
+        };
+
+        openModal('galleryFilterModal');
+      }
+
+      function bindGalleryFilterControls(container, onUpdate, includeScopeSelect = false) {
         document.getElementById('gallerySortSelect').addEventListener('change', (e) => {
           state.gallerySort = e.target.value;
           onUpdate();
@@ -919,28 +1038,18 @@
           });
         });
 
-        const toggleFilterBtn = document.getElementById('toggleTagFilterBtn');
-        const popover = document.getElementById('tagFilterPopover');
-        toggleFilterBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (window.closeAllAppPopovers) window.closeAllAppPopovers('tagFilterPopover');
-          state.tagDropdownOpen = !state.tagDropdownOpen;
-          popover.classList.toggle('hidden', !state.tagDropdownOpen);
-        });
-        popover.addEventListener('click', (e) => e.stopPropagation());
-
-        const clearBtn = document.getElementById('clearTagFiltersBtn');
-        if (clearBtn) {
-          clearBtn.addEventListener('click', () => {
-            state.activeTagFilters.clear();
-            onUpdate();
-          });
+        const openFilterBtn = document.getElementById('openGalleryFilterBtn');
+        if (openFilterBtn) {
+          openFilterBtn.addEventListener('click', () => openGalleryFilterModal(includeScopeSelect, onUpdate));
         }
-        container.querySelectorAll('input[data-tag-filter]').forEach((cb) => {
-          cb.addEventListener('change', () => {
-            const t = cb.getAttribute('data-tag-filter');
-            if (cb.checked) state.activeTagFilters.add(t);
-            else state.activeTagFilters.delete(t);
+
+        container.querySelectorAll('[data-remove-gf]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-remove-gf');
+            if (key === 'scope') state.allItemsScope = 'all';
+            else if (key === 'type' || key === 'shopStatus' || key === 'canvasState') state.galleryFilters[key] = 'all';
+            else if (key === 'priceMin' || key === 'priceMax') state.galleryFilters[key] = '';
+            else if (key === 'onlyWithoutTags' || key === 'onlyWithoutLocation') state.galleryFilters[key] = false;
             onUpdate();
           });
         });
@@ -950,38 +1059,19 @@
             onUpdate();
           });
         });
-
-        const toggleLocBtn = document.getElementById('toggleLocationFilterBtn');
-        const locPopover = document.getElementById('locationFilterPopover');
-        toggleLocBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (window.closeAllAppPopovers) window.closeAllAppPopovers('locationFilterPopover');
-          state.locationDropdownOpen = !state.locationDropdownOpen;
-          locPopover.classList.toggle('hidden', !state.locationDropdownOpen);
-        });
-        locPopover.addEventListener('click', (e) => e.stopPropagation());
-
-        const clearLocBtn = document.getElementById('clearLocationFiltersBtn');
-        if (clearLocBtn) {
-          clearLocBtn.addEventListener('click', () => {
-            state.activeLocationFilters.clear();
-            onUpdate();
-          });
-        }
-        container.querySelectorAll('input[data-loc-filter]').forEach((cb) => {
-          cb.addEventListener('change', () => {
-            const l = cb.getAttribute('data-loc-filter');
-            if (cb.checked) state.activeLocationFilters.add(l);
-            else state.activeLocationFilters.delete(l);
-            onUpdate();
-          });
-        });
         container.querySelectorAll('[data-remove-loc-chip]').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.activeLocationFilters.delete(btn.getAttribute('data-remove-loc-chip'));
             onUpdate();
           });
         });
+        const clearAllBtn = document.getElementById('clearAllGalleryFiltersBtn');
+        if (clearAllBtn) {
+          clearAllBtn.addEventListener('click', () => {
+            resetAllGalleryFilters();
+            onUpdate();
+          });
+        }
       }
 
       function renderAllItemsGallery(container, statsEl) {
@@ -1017,14 +1107,14 @@
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               ${buildGalleryFilterControlsHtml(true)}
             </div>
-            ${buildActiveFilterChipsHtml()}
+            ${buildActiveFilterChipsHtml(true)}
           </div>
           ${sortedEntries.length === 0
             ? '<div class="phase-placeholder">Keine passenden Elemente gefunden. Passe die Suche oder Filter an.</div>'
             : `<div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`
           }
         `;
-        bindGalleryFilterControls(container, () => renderAllItemsGallery(container, statsEl));
+        bindGalleryFilterControls(container, () => renderAllItemsGallery(container, statsEl), true);
         bindGalleryItemEvents(container, null);
       }
 
@@ -1074,7 +1164,7 @@
       }
 
       function renderGalleryView(container, statsEl, folderId) {
-        if (state.searchScope === 'all' && (state.searchQuery.trim() || state.activeTagFilters.size > 0 || state.activeLocationFilters.size > 0)) {
+        if (state.searchScope === 'all' && (state.searchQuery.trim() || countActiveGalleryFilters(false) > 0)) {
           renderAllItemsGallery(container, statsEl);
           return;
         }
