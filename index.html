@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.3" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.4" />
 </head>
 <body>
   <div class="app-shell">
@@ -121,19 +121,20 @@
       </div>
 
       <div class="workspace-header">
-        <div class="workspace-title-block">
+        <div class="workspace-top-row">
           <div id="breadcrumb" class="breadcrumb">Moodboards</div>
-          <h1 id="folderTitle" class="folder-heading">Willkommen</h1>
+          <div id="folderStats" class="workspace-stats" style="font-size:0.76rem; color:var(--text-muted);"></div>
         </div>
-        <div id="folderStats" class="workspace-stats" style="font-size:0.82rem; color:var(--text-muted);"></div>
-        <div class="workspace-header-break" aria-hidden="true"></div>
-        <nav id="viewTabs" class="view-tabs" aria-label="Ansichten">
-          <button class="view-tab" data-view="home" data-project-only="1" type="button">🏠 Konzept</button>
-          <button class="view-tab" data-view="todos" data-project-only="1" type="button">☑️ To-do</button>
-          <button class="view-tab" data-view="budget" data-project-only="1" type="button">💶 Budget</button>
-          <button class="view-tab" data-view="canvas" type="button">🎨 Moodboard</button>
-          <button class="view-tab active" data-view="gallery" type="button">🖼️ Dateien</button>
-        </nav>
+        <div class="workspace-main-row">
+          <h1 id="folderTitle" class="folder-heading">Willkommen</h1>
+          <nav id="viewTabs" class="view-tabs" aria-label="Ansichten">
+            <button class="view-tab" data-view="home" data-project-only="1" type="button">🏠 Konzept</button>
+            <button class="view-tab" data-view="todos" data-project-only="1" type="button">☑️ To-do</button>
+            <button class="view-tab" data-view="budget" data-project-only="1" type="button">💶 Budget</button>
+            <button class="view-tab" data-view="canvas" type="button">🎨 Moodboard</button>
+            <button class="view-tab active" data-view="gallery" type="button">🖼️ Dateien</button>
+          </nav>
+        </div>
       </div>
 
       <main id="viewContainer" class="view-content"></main>
@@ -895,9 +896,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.3"></script>
-  <script defer src="js/views.js?v=1.1.3"></script>
-  <script defer src="js/canvas-home.js?v=1.1.3"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.3"></script>
+  <script defer src="js/core.js?v=1.1.4"></script>
+  <script defer src="js/views.js?v=1.1.4"></script>
+  <script defer src="js/canvas-home.js?v=1.1.4"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.4"></script>
 </body>
 </html>

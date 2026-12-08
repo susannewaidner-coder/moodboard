@@ -512,33 +512,37 @@
        4. SUBHEADER, VIEW-TABS & WORKSPACE
        ========================================================================== */
     .workspace-header {
-      padding: 6px 20px 0;
+      padding: 5px 20px 0;
       display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 2px 16px;
+      flex-direction: column;
+      gap: 2px;
       border-bottom: 1px solid var(--border-color);
     }
 
-    .workspace-title-block {
-      padding-bottom: 2px;
-      min-width: 0;
+    .workspace-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+
+    .workspace-main-row {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 4px 16px;
     }
 
     .workspace-stats {
       margin-left: auto;
-      padding-bottom: 2px;
-    }
-
-    .workspace-header-break {
-      flex-basis: 100%;
-      height: 0;
+      white-space: nowrap;
     }
 
     .breadcrumb {
       font-size: 0.72rem;
       color: var(--text-muted);
-      margin-bottom: 1px;
+      margin-bottom: 0;
       display: flex;
       align-items: center;
       gap: 5px;
@@ -547,6 +551,7 @@
 
     .folder-heading {
       margin: 0;
+      padding-bottom: 5px;
       font-size: 1.12rem;
       font-weight: 600;
       letter-spacing: -0.02em;
