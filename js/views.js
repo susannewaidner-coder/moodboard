@@ -2023,6 +2023,29 @@
       document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
       document.getElementById('sidebarOverlay').addEventListener('click', closeMobileSidebar);
 
+      (function initCollapsibleSidebarSections() {
+        let collapsed = {};
+        try {
+          collapsed = JSON.parse(localStorage.getItem('mb_sidebar_sections_collapsed') || '{}') || {};
+        } catch (e) { collapsed = {}; }
+        document.querySelectorAll('.sidebar-section[data-section]').forEach((sec) => {
+          const key = sec.getAttribute('data-section');
+          if (collapsed[key]) sec.classList.add('collapsed');
+        });
+        document.querySelectorAll('[data-toggle-section]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const key = el.getAttribute('data-toggle-section');
+            const sec = document.querySelector(`.sidebar-section[data-section="${key}"]`);
+            if (!sec) return;
+            const next = !sec.classList.contains('collapsed');
+            sec.classList.toggle('collapsed', next);
+            collapsed[key] = next;
+            try { localStorage.setItem('mb_sidebar_sections_collapsed', JSON.stringify(collapsed)); } catch (err) {}
+          });
+        });
+      })();
+
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const next = document.body.classList.contains('evening-mode') ? 'day' : 'evening';
         applyTheme(next);

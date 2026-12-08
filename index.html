@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.6" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.7" />
 </head>
 <body>
   <div class="app-shell">
@@ -39,51 +39,80 @@
       </div>
 
       <div class="sidebar-scroll">
-        <div id="sidebarProjectsRootDrop" class="sidebar-section-label" title="Ordner hier ablegen, um ihn auf die oberste Projektebene zu verschieben">
-          <span>📁 Projekte</span>
-          <button id="newRootFolderBtn" class="btn-icon" type="button" title="Neues Hauptprojekt anlegen">＋</button>
+        <div class="sidebar-section" data-section="projects">
+          <div id="sidebarProjectsRootDrop" class="sidebar-section-label" title="Ordner hier ablegen, um ihn auf die oberste Projektebene zu verschieben">
+            <button class="sidebar-section-toggle" data-toggle-section="projects" type="button" title="Bereich ein-/ausklappen">▾</button>
+            <span class="sidebar-section-title" data-toggle-section="projects">📁 Projekte</span>
+            <button id="newRootFolderBtn" class="btn-icon" type="button" title="Neues Hauptprojekt anlegen">＋</button>
+          </div>
+          <div class="sidebar-section-body">
+            <div id="folderTree"></div>
+          </div>
         </div>
-        <div id="folderTree"></div>
 
-        <div id="sidebarInventoryRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Klicken zum Öffnen · Ordner hier ablegen für oberste Inventar-Ebene">
-          <span id="sidebarInventoryRootOpen" style="cursor:pointer; flex:1;" title="Inventar-Hauptordner öffnen">📦 Inventar</span>
-          <button id="newInventoryFolderBtn" class="btn-icon" type="button" title="Neuen Inventar-Ordner anlegen">＋</button>
+        <div class="sidebar-section" data-section="inventory">
+          <div id="sidebarInventoryRootDrop" class="sidebar-section-label" title="Klicken zum Öffnen · Ordner hier ablegen für oberste Inventar-Ebene">
+            <button class="sidebar-section-toggle" data-toggle-section="inventory" type="button" title="Bereich ein-/ausklappen">▾</button>
+            <span id="sidebarInventoryRootOpen" class="sidebar-section-title" title="Inventar-Hauptordner öffnen">📦 Inventar</span>
+            <button id="newInventoryFolderBtn" class="btn-icon" type="button" title="Neuen Inventar-Ordner anlegen">＋</button>
+          </div>
+          <div class="sidebar-section-body">
+            <div id="inventoryTree"></div>
+          </div>
         </div>
-        <div id="inventoryTree"></div>
 
-        <div id="sidebarRecipesRootDrop" class="sidebar-section-label" style="margin-top:12px;" title="Klicken zum Öffnen · Ordner hier ablegen für oberste Rezepte-Ebene">
-          <span id="sidebarRecipesRootOpen" style="cursor:pointer; flex:1;" title="Rezepte-Hauptordner öffnen">🍳 Rezepte</span>
-          <button id="newRecipesFolderBtn" class="btn-icon" type="button" title="Neuen Rezepte-Ordner anlegen">＋</button>
+        <div class="sidebar-section" data-section="recipes">
+          <div id="sidebarRecipesRootDrop" class="sidebar-section-label" title="Klicken zum Öffnen · Ordner hier ablegen für oberste Rezepte-Ebene">
+            <button class="sidebar-section-toggle" data-toggle-section="recipes" type="button" title="Bereich ein-/ausklappen">▾</button>
+            <span id="sidebarRecipesRootOpen" class="sidebar-section-title" title="Rezepte-Hauptordner öffnen">🍳 Rezepte</span>
+            <button id="newRecipesFolderBtn" class="btn-icon" type="button" title="Neuen Rezepte-Ordner anlegen">＋</button>
+          </div>
+          <div class="sidebar-section-body">
+            <div id="recipesTree"></div>
+          </div>
         </div>
-        <div id="recipesTree"></div>
 
-        <div class="sidebar-section-label" style="margin-top:12px;">Ansichten</div>
-        <button class="nav-item" data-quick="all" type="button">
-          <span>🗂️</span> <span>Alle Elemente</span>
-        </button>
-        <button class="nav-item" data-quick="shopping" type="button">
-          <span>🛒</span> <span>Einkaufsliste</span>
-        </button>
-        <button class="nav-item" data-quick="todos" type="button">
-          <span>☑️</span> <span>Offene To-dos</span>
-        </button>
+        <div class="sidebar-section" data-section="views">
+          <div class="sidebar-section-label">
+            <button class="sidebar-section-toggle" data-toggle-section="views" type="button" title="Bereich ein-/ausklappen">▾</button>
+            <span class="sidebar-section-title" data-toggle-section="views">Ansichten</span>
+          </div>
+          <div class="sidebar-section-body">
+            <button class="nav-item" data-quick="all" type="button">
+              <span>🗂️</span> <span>Alle Elemente</span>
+            </button>
+            <button class="nav-item" data-quick="shopping" type="button">
+              <span>🛒</span> <span>Einkaufsliste</span>
+            </button>
+            <button class="nav-item" data-quick="todos" type="button">
+              <span>☑️</span> <span>Offene To-dos</span>
+            </button>
+          </div>
+        </div>
 
-        <div class="sidebar-section-label" style="margin-top:12px;">Einstellungen</div>
-        <button id="navManageTagsBtn" class="nav-item" type="button">
-          <span>🏷️</span> <span>Tags verwalten</span>
-        </button>
-        <button id="navManageLocationsBtn" class="nav-item" type="button">
-          <span>📍</span> <span>Lagerorte verwalten</span>
-        </button>
-        <button id="navRaindropImportBtn" class="nav-item" type="button">
-          <span>📥</span> <span>Raindrop-Import</span>
-        </button>
-        <button id="themeToggleBtn" class="nav-item" type="button" title="Tag-/Abend-Modus wechseln">
-          <span id="themeToggleIcon">☀️</span> <span id="themeToggleLabel">Modus: Tag</span>
-        </button>
-        <button id="openSettingsBtn" class="nav-item" type="button">
-          <span>⚙️</span> <span>Drive &amp; API-Setup</span>
-        </button>
+        <div class="sidebar-section" data-section="settings">
+          <div class="sidebar-section-label">
+            <button class="sidebar-section-toggle" data-toggle-section="settings" type="button" title="Bereich ein-/ausklappen">▾</button>
+            <span class="sidebar-section-title" data-toggle-section="settings">Einstellungen</span>
+          </div>
+          <div class="sidebar-section-body">
+            <button id="navManageTagsBtn" class="nav-item" type="button">
+              <span>🏷️</span> <span>Tags verwalten</span>
+            </button>
+            <button id="navManageLocationsBtn" class="nav-item" type="button">
+              <span>📍</span> <span>Lagerorte verwalten</span>
+            </button>
+            <button id="navRaindropImportBtn" class="nav-item" type="button">
+              <span>📥</span> <span>Raindrop-Import</span>
+            </button>
+            <button id="themeToggleBtn" class="nav-item" type="button" title="Tag-/Abend-Modus wechseln">
+              <span id="themeToggleIcon">☀️</span> <span id="themeToggleLabel">Modus: Tag</span>
+            </button>
+            <button id="openSettingsBtn" class="nav-item" type="button">
+              <span>⚙️</span> <span>Drive &amp; API-Setup</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="sidebar-footer">
@@ -911,9 +940,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.6"></script>
-  <script defer src="js/views.js?v=1.1.6"></script>
-  <script defer src="js/canvas-home.js?v=1.1.6"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.6"></script>
+  <script defer src="js/core.js?v=1.1.7"></script>
+  <script defer src="js/views.js?v=1.1.7"></script>
+  <script defer src="js/canvas-home.js?v=1.1.7"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.7"></script>
 </body>
 </html>
