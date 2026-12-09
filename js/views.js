@@ -1579,7 +1579,7 @@
             </td>
             <td style="min-width:210px; max-width:340px;">
               <div class="item-title" style="cursor:pointer;" data-open-item="${item.id}">${escapeHtml(item.title || 'Ohne Titel')}</div>
-              ${item.note ? `<p class="item-note">${escapeHtml(item.note)}</p>` : ''}
+              ${item.note ? `<div class="item-note md-content">${renderMarkdown(item.note)}</div>` : ''}
               ${folderLabel ? `<div style="font-size:0.72rem; color:var(--accent-oak); margin-top:2px;">📁 ${escapeHtml(folderLabel)}</div>` : ''}
               ${linkedHtml}
               ${m.linkUrl ? `<div style="margin-top:2px;"><a href="${escapeHtml(m.linkUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;">↗ Quelle</a></div>` : ''}
@@ -1701,7 +1701,7 @@
               ${item.type === 'swatch'
                 ? `<div class="swatch-thumb-box" style="background-color:${escapeHtml(item.swatchColor || '#C59B6D')};"><span class="swatch-hex-chip">${escapeHtml((item.swatchColor || '#C59B6D').toUpperCase())}</span></div>`
                 : (item.type === 'note'
-                    ? `<div class="note-thumb-box"><div style="font-size:1.2rem;">📝</div><div class="note-thumb-preview">${escapeHtml(item.note || item.title || 'Textnotiz')}</div></div>`
+                    ? `<div class="note-thumb-box"><div style="font-size:1.2rem;">📝</div><div class="note-thumb-preview md-content">${renderMarkdown(item.note || item.title || 'Textnotiz')}</div></div>`
                     : (thumbSrc
                         ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
                         : (item.driveFileId
@@ -1724,7 +1724,7 @@
             <div class="item-body">
               <div style="min-width:0; flex:1;">
                 <h3 class="item-title">${escapeHtml(item.title || 'Ohne Titel')}</h3>
-                ${item.note ? `<p class="item-note">${escapeHtml(item.note)}</p>` : ''}
+                ${item.note ? `<div class="item-note md-content">${renderMarkdown(item.note)}</div>` : ''}
                 ${folderLabel ? `<div style="font-size:0.72rem; color:var(--accent-oak); margin-top:3px;">📁 ${escapeHtml(folderLabel)}</div>` : ''}
                 ${linkedProjects.length > 0 ? (() => {
                   const namesTitle = linkedProjects.map((p) => p.name).join(', ');
@@ -2531,7 +2531,11 @@
 
       async function openLightbox(item) {
         document.getElementById('lightboxTitle').textContent = item.title || 'Bildvorschau';
-        document.getElementById('lightboxNote').textContent = item.note || '';
+        const lightboxNoteEl = document.getElementById('lightboxNote');
+        if (lightboxNoteEl) {
+          lightboxNoteEl.className = 'md-content';
+          lightboxNoteEl.innerHTML = item.note ? renderMarkdown(item.note) : '';
+        }
         const linkWrap = document.getElementById('lightboxLinkWrap');
         const url = item.sourceUrl || item.url;
         linkWrap.innerHTML = url ? `Quelle: <a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>` : '';

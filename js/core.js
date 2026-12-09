@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.23';
+      const APP_VERSION = 'v1.1.24';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -179,6 +179,59 @@
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
+      }
+
+      function renderMarkdown(rawText) {
+        const src = String(rawText || '').replace(/\r\n?/g, '\n');
+        if (!src.trim()) return '';
+
+        const formatInline = (line) => {
+          let s = escapeHtml(line);
+          s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+          s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+          s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+          s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+          return s;
+        };
+
+        const lines = src.split('\n');
+        const out = [];
+        let inList = false;
+        const closeList = () => {
+          if (inList) { out.push('</ul>'); inList = false; }
+        };
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) {
+            closeList();
+            continue;
+          }
+          const hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+          if (hMatch) {
+            closeList();
+            const lvl = hMatch[1].length;
+            out.push(`<div class="md-h md-h${lvl}">${formatInline(hMatch[2])}</div>`);
+            continue;
+          }
+          const chkMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+          if (chkMatch) {
+            if (!inList) { out.push('<ul class="md-list">'); inList = true; }
+            const done = chkMatch[1].toLowerCase() === 'x';
+            out.push(`<li class="md-check ${done ? 'done' : ''}">${done ? '☑' : '☐'} ${formatInline(chkMatch[2])}</li>`);
+            continue;
+          }
+          const liMatch = trimmed.match(/^[-*]\s+(.+)$/);
+          if (liMatch) {
+            if (!inList) { out.push('<ul class="md-list">'); inList = true; }
+            out.push(`<li>${formatInline(liMatch[1])}</li>`);
+            continue;
+          }
+          closeList();
+          out.push(`<p>${formatInline(line)}</p>`);
+        }
+        closeList();
+        return out.join('');
       }
 
       function createDefaultBoard(folderName = 'Projekt') {

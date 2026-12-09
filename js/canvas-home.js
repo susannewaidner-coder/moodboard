@@ -596,7 +596,7 @@
                       ${item.type === 'swatch'
                         ? `<div class="swatch-thumb-box" style="background-color:${escapeHtml(item.swatchColor || '#C59B6D')};"><span class="swatch-hex-chip">${escapeHtml((item.swatchColor || '#C59B6D').toUpperCase())}</span></div>`
                         : (item.type === 'note'
-                            ? `<div class="note-thumb-box"><strong style="font-size:0.86rem; color:var(--text-primary);">${escapeHtml(item.title || 'Notiz')}</strong>${item.note ? `<div class="note-thumb-preview">${escapeHtml(item.note)}</div>` : ''}</div>`
+                            ? `<div class="note-thumb-box"><strong style="font-size:0.86rem; color:var(--text-primary);">${escapeHtml(item.title || 'Notiz')}</strong>${item.note ? `<div class="note-thumb-preview md-content">${renderMarkdown(item.note)}</div>` : ''}</div>`
                             : (hasVisual
                                 ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" style="${imgStyle}" />`
                                 : `<div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; text-align:center; gap:6px; background:var(--card-bg);">
