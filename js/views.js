@@ -703,6 +703,9 @@
         document.querySelectorAll('[data-project-only-action="1"]').forEach((el) => {
           el.style.display = (isFolderContext && !isInventoryFolder(state.activeFolderId) && !isRecipesFolder(state.activeFolderId)) ? '' : 'none';
         });
+        document.querySelectorAll('[data-canvas-only-action="1"]').forEach((el) => {
+          el.style.display = (isFolderContext && state.activeView === 'canvas') ? '' : 'none';
+        });
 
         if (state.mode === 'unauthenticated') {
           breadEl.textContent = 'Start';
@@ -2725,6 +2728,9 @@
         document.querySelectorAll('[data-project-only-action="1"]').forEach((el) => {
           el.style.display = (isFolderContext && !isInventoryFolder(state.activeFolderId) && !isRecipesFolder(state.activeFolderId)) ? '' : 'none';
         });
+        document.querySelectorAll('[data-canvas-only-action="1"]').forEach((el) => {
+          el.style.display = (isFolderContext && state.activeView === 'canvas') ? '' : 'none';
+        });
 
         if (state.mode === 'unauthenticated') {
           uiAlert('Bitte verbinde dich zuerst mit Google Drive oder starte den Demo-Modus.');
@@ -2839,6 +2845,16 @@
       if (topbarRecBtn) topbarRecBtn.addEventListener('click', () => {
         if (state.activeFolderId) openInventoryPickerModal(state.activeFolderId, 'recipes');
       });
+      const topPlaceholderBtn = document.getElementById('topbarAddPlaceholderBtn');
+      if (topPlaceholderBtn) topPlaceholderBtn.addEventListener('click', () => { window._canvasActions?.addPlaceholder(); });
+      const topPaletteBtn = document.getElementById('topbarAddPaletteBtn');
+      if (topPaletteBtn) topPaletteBtn.addEventListener('click', () => { window._canvasActions?.addPalette(); });
+      const topLineBtn = document.getElementById('topbarAddLineBtn');
+      if (topLineBtn) topLineBtn.addEventListener('click', () => { window._canvasActions?.addLine(); });
+      const topShowHiddenBtn = document.getElementById('topbarShowAllHiddenBtn');
+      if (topShowHiddenBtn) topShowHiddenBtn.addEventListener('click', () => { window._canvasActions?.showAllHidden(); });
+      const topSelectAllBtn = document.getElementById('topbarSelectAllBtn');
+      if (topSelectAllBtn) topSelectAllBtn.addEventListener('click', () => { window._canvasActions?.selectAll(); });
       const swColorInp = document.getElementById('itemSwatchColorInput');
       const swColorHex = document.getElementById('itemSwatchColorHex');
       if (swColorInp && swColorHex) {
@@ -4034,7 +4050,7 @@
           if (exceptId !== 'tagFilterPopover') state.tagDropdownOpen = false;
           if (exceptId !== 'locationFilterPopover') state.locationDropdownOpen = false;
           if (exceptId !== 'todoHiddenPopover') state._todoHiddenPopoverOpen = false;
-          ['todoHiddenPopover', 'topbarMorePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'galleryCardFieldsPopover', 'selCropPopover'].forEach((pid) => {
+          ['todoHiddenPopover', 'topbarMorePopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'galleryCardFieldsPopover', 'selCropPopover'].forEach((pid) => {
             if (pid === exceptId) return;
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');

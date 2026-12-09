@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.24" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.25" />
 </head>
 <body>
   <div class="app-shell">
@@ -142,13 +142,19 @@
         <div class="topbar-actions">
           <div id="topbarMoreWrap" class="canvas-options-wrap" data-folder-action="1">
             <button id="topbarMoreMenuBtn" class="btn btn-oak btn-sm" type="button" title="Elemente &amp; Dateien hinzufügen">＋ Hinzufügen ▾</button>
-            <div id="topbarMorePopover" class="canvas-options-popover hidden" style="min-width:205px; padding:6px; right:0; left:auto;">
+            <div id="topbarMorePopover" class="canvas-options-popover hidden" style="min-width:215px; padding:6px; right:0; left:auto;">
               <button id="addImageBtn" class="tree-menu-item" type="button">🖼️ Bild hochladen</button>
               <button id="addBookmarkBtn" class="tree-menu-item" type="button">🔗 Web-Bookmark</button>
               <button id="addSwatchBtn" class="tree-menu-item" type="button">🎨 Swatch (Farbfeld)</button>
               <button id="addNoteBtn" class="tree-menu-item" type="button">📝 Textnotiz</button>
               <button id="topbarAddFromInvBtn" class="tree-menu-item" data-project-only-action="1" type="button">📦 Aus Inventar</button>
               <button id="topbarAddFromRecBtn" class="tree-menu-item" data-project-only-action="1" type="button">🍳 Aus Rezepten</button>
+              <div data-canvas-only-action="1" style="height:1px; background:var(--border-color); margin:4px 0; display:none;"></div>
+              <button id="topbarAddPlaceholderBtn" class="tree-menu-item" data-canvas-only-action="1" type="button" style="display:none;">⬜ Platzhalter</button>
+              <button id="topbarAddPaletteBtn" class="tree-menu-item" data-canvas-only-action="1" type="button" style="display:none;">🎨 Farbpalette (aus Bildern)</button>
+              <button id="topbarAddLineBtn" class="tree-menu-item" data-canvas-only-action="1" type="button" style="display:none;">➖ Linie</button>
+              <button id="topbarShowAllHiddenBtn" class="tree-menu-item" data-canvas-only-action="1" type="button" style="display:none;">👁️ Alle Projekt-Elemente</button>
+              <button id="topbarSelectAllBtn" class="tree-menu-item" data-canvas-only-action="1" type="button" style="display:none;" title="Alle Elemente auf dem Board auswählen (Strg+A)">☑️ Alle auswählen</button>
               <div style="height:1px; background:var(--border-color); margin:4px 0;"></div>
               <button id="addDocBtn" class="tree-menu-item" type="button">📄 Neues Google Doc</button>
               <button id="aiScanBtn" class="tree-menu-item" type="button">🤖 KI Anreicherung</button>
@@ -1044,9 +1050,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.24"></script>
-  <script defer src="js/views.js?v=1.1.24"></script>
-  <script defer src="js/canvas-home.js?v=1.1.24"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.24"></script>
+  <script defer src="js/core.js?v=1.1.25"></script>
+  <script defer src="js/views.js?v=1.1.25"></script>
+  <script defer src="js/canvas-home.js?v=1.1.25"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.25"></script>
 </body>
 </html>

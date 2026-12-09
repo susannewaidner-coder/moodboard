@@ -436,22 +436,6 @@
           <div id="canvasViewWrap" class="canvas-view-wrap ${state.canvasFullscreen ? 'fullscreen' : ''}">
           <div class="canvas-toolbar">
             <div class="canvas-toolbar-group">
-              <div class="canvas-options-wrap">
-                <button id="canvasAddMenuBtn" class="btn btn-oak btn-sm" type="button">＋ Hinzufügen ▾</button>
-                <div id="canvasAddMenuPopover" class="canvas-options-popover hidden" style="min-width:190px; padding:6px;">
-                  <button id="canvasAddImageBtn" class="tree-menu-item" type="button">🖼️ Bild hochladen</button>
-                  <button id="canvasAddBookmarkBtn" class="tree-menu-item" type="button">🔗 Web-Bookmark</button>
-                  <button id="canvasAddFromInvBtn" class="tree-menu-item" type="button">📦 Aus Inventar</button>
-                  <button id="canvasAddFromRecipesBtn" class="tree-menu-item" type="button">🍳 Aus Rezepten</button>
-                  <button id="canvasAddPlaceholderBtn" class="tree-menu-item" type="button">⬜ Platzhalter</button>
-                  <button id="canvasAddTextBtn" class="tree-menu-item" type="button">🔤 Text / Badge</button>
-                  <button id="canvasAddPaletteBtn" class="tree-menu-item" type="button">🎨 Farbpalette</button>
-                  <button id="canvasAddLineBtn" class="tree-menu-item" type="button">➖ Linie</button>
-                  <button id="canvasShowAllHiddenBtn" class="tree-menu-item" type="button" ${hiddenItems.length === 0 ? 'disabled style="opacity:0.45;"' : ''}>👁️ Alle Projekt-Elemente (${hiddenItems.length})</button>
-                  <button id="canvasSelectAllBtn" class="tree-menu-item" type="button" title="Alle Elemente auf dem Board auswählen (Strg+A)">☑️ Alle auswählen</button>
-                </div>
-              </div>
-
               <button id="canvasUndoBtn" class="btn btn-sm" type="button" ${undoCount === 0 ? 'disabled' : ''} title="Letzte Änderung rückgängig machen (Strg+Z)">↩️</button>
               <button id="canvasLockBtn" class="btn btn-sm ${state.canvasLocked ? 'btn-oak' : ''}" type="button" title="Verschieben sperren/entsperren">
                 ${state.canvasLocked ? '🔒' : '🔓'}
@@ -862,10 +846,6 @@
           stage.style.height = `${Math.round(maxBottom * state.canvasZoom)}px`;
           document.getElementById('canvasResetViewBtn').textContent = `${Math.round(state.canvasZoom * 100)} %`;
         });
-        const invCanvasBtn = document.getElementById('canvasAddFromInvBtn');
-        if (invCanvasBtn) invCanvasBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'inventory'));
-        const recCanvasBtn = document.getElementById('canvasAddFromRecipesBtn');
-        if (recCanvasBtn) recCanvasBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'recipes'));
         document.getElementById('canvasZoomOutBtn').addEventListener('click', () => {
           state.canvasZoom = Math.max(0.35, +(state.canvasZoom - 0.15).toFixed(2));
           stage.style.transform = `scale(${state.canvasZoom})`;
@@ -1251,14 +1231,19 @@
           scheduleBoardSave(folderId);
           renderCanvasView(container, statsEl, folderId);
         }
-        const showAllHiddenBtn = document.getElementById('canvasShowAllHiddenBtn');
-        if (showAllHiddenBtn) showAllHiddenBtn.addEventListener('click', restoreAllHiddenToCanvas);
         const emptyRestoreBtn = document.getElementById('emptyCanvasRestoreAllBtn');
         if (emptyRestoreBtn) emptyRestoreBtn.addEventListener('click', restoreAllHiddenToCanvas);
         const emptyInvBtn = document.getElementById('emptyCanvasInvBtn');
         if (emptyInvBtn) emptyInvBtn.addEventListener('click', () => openInventoryPickerModal(folderId));
         const emptyImgBtn = document.getElementById('emptyCanvasImgBtn');
         if (emptyImgBtn) emptyImgBtn.addEventListener('click', () => document.getElementById('fileUploadInput').click());
+
+        const topShowAllBtn = document.getElementById('topbarShowAllHiddenBtn');
+        if (topShowAllBtn) {
+          topShowAllBtn.textContent = `👁️ Alle Projekt-Elemente (${hiddenItems.length})`;
+          topShowAllBtn.disabled = hiddenItems.length === 0;
+          topShowAllBtn.style.opacity = hiddenItems.length === 0 ? '0.45' : '';
+        }
 
         if (!window._canvasUndoKeyBound) {
           window._canvasUndoKeyBound = true;
@@ -1273,12 +1258,6 @@
             }
           });
         }
-
-        document.getElementById('canvasSelectAllBtn').addEventListener('click', () => {
-          state.selectedCanvasIds = new Set(getAllBoxEntries().map((e) => e.obj.id));
-          if (window.closeAllAppPopovers) window.closeAllAppPopovers();
-          updateCanvasSelectionUI();
-        });
 
         if (!window._canvasSelectAllKeyBound) {
           window._canvasSelectAllKeyBound = true;
@@ -1354,26 +1333,6 @@
           openTemplatesModal(folderId, container, statsEl);
         });
 
-        document.getElementById('canvasAddPlaceholderBtn').addEventListener('click', () => {
-          const all = getAllBoxEntries();
-          const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
-          const newEl = {
-            id: uid('cel'),
-            type: 'placeholder',
-            x: Math.round((viewport.scrollLeft + 100) / state.canvasZoom),
-            y: Math.round((viewport.scrollTop + 100) / state.canvasZoom),
-            w: 220,
-            h: 220,
-            z: maxZ + 1,
-            shape: 'rect'
-          };
-          pushCanvasUndo(folderId);
-          content.board.canvasElements.push(newEl);
-          state.selectedCanvasIds = new Set([newEl.id]);
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
         document.getElementById('canvasAiLayoutBtn').addEventListener('click', () => {
           if (visualItems.length === 0) {
             uiAlert('Bitte füge zuerst mindestens ein Bild oder Element zum Moodboard hinzu.');
@@ -1399,75 +1358,74 @@
           openModal('aiLayoutModal');
         });
 
-        document.getElementById('canvasAddTextBtn').addEventListener('click', () => {
-          const all = getAllBoxEntries();
-          const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
-          const newEl = {
-            id: uid('cel'),
-            type: 'text',
-            x: Math.round((viewport.scrollLeft + 120) / state.canvasZoom),
-            y: Math.round((viewport.scrollTop + 120) / state.canvasZoom),
-            w: 220,
-            h: 80,
-            z: maxZ + 1,
-            text: 'Moodboard',
-            fontSize: 32,
-            fontStyle: 'serif',
-            color: '#262927',
-            bgColor: '#262927',
-            shape: 'none',
-            frame: false
-          };
-          content.board.canvasElements.push(newEl);
-          state.selectedCanvasIds = new Set([newEl.id]);
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-          openCanvasElementEditor(newEl, folderId, container, statsEl);
-        });
-
-        document.getElementById('canvasAddPaletteBtn').addEventListener('click', () => {
-          const imgs = Array.from(stage.querySelectorAll('.canvas-item img'));
-          const extracted = extractColorsFromImages(imgs, 5);
-          const colors = extracted.length >= 3 ? extracted : ['#4A5D3B', '#A8A84D', '#5D8798', '#8BB5BF', '#EAEAEA'];
-          const all = getAllBoxEntries();
-          const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
-          const newEl = {
-            id: uid('cel'),
-            type: 'palette',
-            x: Math.round((viewport.scrollLeft + 100) / state.canvasZoom),
-            y: Math.round((viewport.scrollTop + 160) / state.canvasZoom),
-            w: 420,
-            h: 72,
-            z: maxZ + 1,
-            colors,
-            shape: 'rect'
-          };
-          content.board.canvasElements.push(newEl);
-          state.selectedCanvasIds = new Set([newEl.id]);
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
-
-        document.getElementById('canvasAddLineBtn').addEventListener('click', () => {
-          const all = getAllBoxEntries();
-          const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
-          const newEl = {
-            id: uid('cel'),
-            type: 'line',
-            orientation: 'horizontal',
-            thickness: 2,
-            color: '#262927',
-            x: Math.round((viewport.scrollLeft + 100) / state.canvasZoom),
-            y: Math.round((viewport.scrollTop + 140) / state.canvasZoom),
-            w: 360,
-            h: 18,
-            z: maxZ + 1
-          };
-          content.board.canvasElements.push(newEl);
-          state.selectedCanvasIds = new Set([newEl.id]);
-          scheduleBoardSave(folderId);
-          renderCanvasView(container, statsEl, folderId);
-        });
+        window._canvasActions = {
+          addPlaceholder: () => {
+            const all = getAllBoxEntries();
+            const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
+            const newEl = {
+              id: uid('cel'),
+              type: 'placeholder',
+              x: Math.round((viewport.scrollLeft + 100) / state.canvasZoom),
+              y: Math.round((viewport.scrollTop + 100) / state.canvasZoom),
+              w: 220,
+              h: 220,
+              z: maxZ + 1,
+              shape: 'rect'
+            };
+            pushCanvasUndo(folderId);
+            content.board.canvasElements.push(newEl);
+            state.selectedCanvasIds = new Set([newEl.id]);
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          },
+          addPalette: () => {
+            const imgs = Array.from(stage.querySelectorAll('.canvas-item img'));
+            const extracted = extractColorsFromImages(imgs, 5);
+            const colors = extracted.length >= 3 ? extracted : ['#4A5D3B', '#A8A84D', '#5D8798', '#8BB5BF', '#EAEAEA'];
+            const all = getAllBoxEntries();
+            const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
+            const newEl = {
+              id: uid('cel'),
+              type: 'palette',
+              x: Math.round((viewport.scrollLeft + 100) / state.canvasZoom),
+              y: Math.round((viewport.scrollTop + 160) / state.canvasZoom),
+              w: 420,
+              h: 72,
+              z: maxZ + 1,
+              colors,
+              shape: 'rect'
+            };
+            content.board.canvasElements.push(newEl);
+            state.selectedCanvasIds = new Set([newEl.id]);
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          },
+          addLine: () => {
+            const all = getAllBoxEntries();
+            const maxZ = Math.max(1, ...all.map((e) => (e.box && e.box.z) || 1));
+            const newEl = {
+              id: uid('cel'),
+              type: 'line',
+              orientation: 'horizontal',
+              thickness: 2,
+              color: '#262927',
+              x: Math.round((viewport.scrollLeft + 100) / state.canvasZoom),
+              y: Math.round((viewport.scrollTop + 140) / state.canvasZoom),
+              w: 360,
+              h: 18,
+              z: maxZ + 1
+            };
+            content.board.canvasElements.push(newEl);
+            state.selectedCanvasIds = new Set([newEl.id]);
+            scheduleBoardSave(folderId);
+            renderCanvasView(container, statsEl, folderId);
+          },
+          showAllHidden: restoreAllHiddenToCanvas,
+          selectAll: () => {
+            state.selectedCanvasIds = new Set(getAllBoxEntries().map((e) => e.obj.id));
+            updateCanvasSelectionUI();
+          }
+        };
 
         document.getElementById('canvasExportPngBtn').addEventListener('click', () => {
           exportCanvasToPng(folderId, visualItems, canvasElements, bgColor, bgMode, fitMode, stage, boardW, boardH);
@@ -1491,27 +1449,14 @@
           state.canvasSplitOpen = !state.canvasSplitOpen;
           renderCanvasView(container, statsEl, folderId);
         });
-        document.getElementById('canvasAddImageBtn').addEventListener('click', () => {
-          document.getElementById('fileUploadInput').click();
-        });
-        document.getElementById('canvasAddBookmarkBtn').addEventListener('click', () => openItemModal(null));
-
         const optBtn = document.getElementById('canvasOptionsBtn');
         const optPop = document.getElementById('canvasOptionsPopover');
-        const addMenuBtn = document.getElementById('canvasAddMenuBtn');
-        const addMenuPop = document.getElementById('canvasAddMenuPopover');
         optBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasOptionsPopover');
           optPop.classList.toggle('hidden');
         });
         optPop.addEventListener('click', (e) => e.stopPropagation());
-        addMenuBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasAddMenuPopover');
-          addMenuPop.classList.toggle('hidden');
-        });
-        addMenuPop.addEventListener('click', (e) => e.stopPropagation());
 
         const viewMenuBtn = document.getElementById('canvasViewMenuBtn');
         const viewMenuPop = document.getElementById('canvasViewMenuPopover');
@@ -1540,6 +1485,13 @@
         let activeAction = null;
 
         stage.addEventListener('dblclick', (e) => {
+          const itemTile = e.target.closest('.canvas-item[data-canvas-kind="item"]');
+          if (itemTile) {
+            const id = itemTile.getAttribute('data-canvas-id');
+            const raw = visualItems.find((x) => x.id === id);
+            if (raw) openItemModal(raw);
+            return;
+          }
           const itemEl = e.target.closest('.canvas-item[data-canvas-kind="el"]');
           if (!itemEl) return;
           const id = itemEl.getAttribute('data-canvas-id');
