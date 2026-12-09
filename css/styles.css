@@ -787,9 +787,16 @@
     .gallery-grid.hide-card-status .price-badge,
     .gallery-grid.hide-card-badges .item-type-badge,
     .gallery-grid.hide-card-badges .item-ref-badge,
+    .gallery-grid.hide-card-date .item-date,
     .gallery-grid.hide-card-actions .item-meta,
     .gallery-grid.hide-card-body .item-body {
       display: none;
+    }
+
+    .item-date {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .item-card {

@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.14';
+      const APP_VERSION = 'v1.1.15';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -29,6 +29,7 @@
         location: true,
         status: true,
         badges: true,
+        date: true,
         actions: true
       };
 
@@ -130,7 +131,8 @@
         cardFields: loadCardFields(),
         editingItemTags: new Set(),
         editingItemLocation: '',
-        gallerySort: 'newest',
+        gallerySort: 'default',
+        gallerySortDir: 'desc',
         tagDropdownOpen: false,
         locationDropdownOpen: false,
         inventoryPickerSelected: new Set(),
@@ -142,6 +144,30 @@
          ======================================================================== */
       function uid(prefix = 'id') {
         return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function getItemTimestamp(item) {
+        if (!item) return 0;
+        if (item.createdAt) {
+          const t = Date.parse(item.createdAt);
+          if (!Number.isNaN(t)) return t;
+        }
+        const idStr = String(item.id || '');
+        const parts = idStr.split('-');
+        if (parts.length >= 3 && /^[0-9a-z]{6,10}$/i.test(parts[1])) {
+          const ts = parseInt(parts[1], 36);
+          if (ts > 1577836800000 && ts < 4102444800000) return ts;
+        }
+        return 0;
+      }
+
+      function formatShortDate(ts) {
+        if (!ts) return '';
+        try {
+          return new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        } catch (e) {
+          return '';
+        }
       }
 
       function escapeHtml(str) {

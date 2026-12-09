@@ -896,6 +896,7 @@
         if (cf.location === false) cls.push('hide-card-location');
         if (cf.status === false) cls.push('hide-card-status');
         if (cf.badges === false) cls.push('hide-card-badges');
+        if (cf.date === false) cls.push('hide-card-date');
         if (cf.actions === false) cls.push('hide-card-actions');
         if (cf.title === false && cf.note === false && cf.tags === false && cf.location === false && cf.actions === false && state.galleryMode !== 'list') {
           cls.push('hide-card-body');
@@ -906,7 +907,8 @@
       function buildGalleryFilterControlsHtml(includeScopeSelect = false) {
         const activeCount = countActiveGalleryFilters(includeScopeSelect);
         const cf = state.cardFields || {};
-        const hiddenCount = ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].filter((k) => cf[k] === false).length;
+        const cardFieldKeys = ['title', 'note', 'tags', 'location', 'status', 'badges', 'date', 'actions'];
+        const hiddenCount = cardFieldKeys.filter((k) => cf[k] === false).length;
         const fieldDefs = [
           { key: 'title', label: 'Titel' },
           { key: 'note', label: 'Beschreibung' },
@@ -914,8 +916,11 @@
           { key: 'location', label: 'Lagerort' },
           { key: 'status', label: 'Status & Preis' },
           { key: 'badges', label: 'Typ-Badges' },
+          { key: 'date', label: 'Einstellungsdatum' },
           { key: 'actions', label: 'Quelle & Aktionen' }
         ];
+        const curSort = state.gallerySort === 'newest' ? 'default' : (state.gallerySort || 'default');
+        const isAsc = state.gallerySortDir === 'asc';
         return `
           <div class="pill-group">
             <button class="pill-btn ${state.galleryMode === 'grid' ? 'active' : ''}" data-gmode="grid" type="button">Kacheln</button>
@@ -926,7 +931,7 @@
           </button>
           <div class="canvas-options-wrap">
             <button id="galleryCardFieldsBtn" class="btn btn-sm ${hiddenCount > 0 ? 'btn-oak' : ''}" type="button" title="Karten-Elemente ein-/ausblenden">
-              👁️ Karten${hiddenCount > 0 ? ` (${7 - hiddenCount}/7)` : ''} ▾
+              👁️ Karten${hiddenCount > 0 ? ` (${cardFieldKeys.length - hiddenCount}/${cardFieldKeys.length})` : ''} ▾
             </button>
             <div id="galleryCardFieldsPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; gap:6px;">
               <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:5px; margin-bottom:2px;">
@@ -944,13 +949,15 @@
               `).join('')}
             </div>
           </div>
-          <select id="gallerySortSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Sortierung">
-            <option value="newest" ${state.gallerySort === 'newest' ? 'selected' : ''}>Sortierung: Standard</option>
-            <option value="title_asc" ${state.gallerySort === 'title_asc' ? 'selected' : ''}>Titel (A–Z)</option>
-            <option value="title_desc" ${state.gallerySort === 'title_desc' ? 'selected' : ''}>Titel (Z–A)</option>
-            <option value="price_asc" ${state.gallerySort === 'price_asc' ? 'selected' : ''}>Preis (aufsteigend)</option>
-            <option value="price_desc" ${state.gallerySort === 'price_desc' ? 'selected' : ''}>Preis (absteigend)</option>
-          </select>
+          <div style="display:inline-flex; align-items:center; gap:4px;">
+            <select id="gallerySortSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Sortierung">
+              <option value="default" ${curSort === 'default' ? 'selected' : ''}>Sortierung: Standard</option>
+              <option value="date" ${curSort === 'date' ? 'selected' : ''}>Datum</option>
+              <option value="title" ${curSort === 'title' ? 'selected' : ''}>Titel</option>
+              <option value="price" ${curSort === 'price' ? 'selected' : ''}>Preis</option>
+            </select>
+            <button id="gallerySortDirBtn" class="btn btn-sm" type="button" title="${isAsc ? 'Aufsteigend (klicken für absteigend)' : 'Absteigend (klicken für aufsteigend)'}" style="min-width:30px; padding:5px 8px;">${isAsc ? '↑' : '↓'}</button>
+          </div>
         `;
       }
 
@@ -1076,8 +1083,16 @@
       function bindGalleryFilterControls(container, onUpdate, includeScopeSelect = false) {
         document.getElementById('gallerySortSelect').addEventListener('change', (e) => {
           state.gallerySort = e.target.value;
+          state.gallerySortDir = (state.gallerySort === 'title' || state.gallerySort === 'price') ? 'asc' : 'desc';
           onUpdate();
         });
+        const sortDirBtn = document.getElementById('gallerySortDirBtn');
+        if (sortDirBtn) {
+          sortDirBtn.addEventListener('click', () => {
+            state.gallerySortDir = state.gallerySortDir === 'asc' ? 'desc' : 'asc';
+            onUpdate();
+          });
+        }
         container.querySelectorAll('[data-gmode]').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.galleryMode = btn.getAttribute('data-gmode');
@@ -1104,10 +1119,11 @@
             grid.className = cls;
           }
           const cf = state.cardFields || {};
-          const hiddenCount = ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].filter((k) => cf[k] === false).length;
+          const cardFieldKeys = ['title', 'note', 'tags', 'location', 'status', 'badges', 'date', 'actions'];
+          const hiddenCount = cardFieldKeys.filter((k) => cf[k] === false).length;
           if (cardFieldsBtn) {
             cardFieldsBtn.classList.toggle('btn-oak', hiddenCount > 0);
-            cardFieldsBtn.textContent = `👁️ Karten${hiddenCount > 0 ? ` (${7 - hiddenCount}/7)` : ''} ▾`;
+            cardFieldsBtn.textContent = `👁️ Karten${hiddenCount > 0 ? ` (${cardFieldKeys.length - hiddenCount}/${cardFieldKeys.length})` : ''} ▾`;
           }
           container.querySelectorAll('[data-card-field]').forEach((cb) => {
             cb.checked = cf[cb.getAttribute('data-card-field')] !== false;
@@ -1130,7 +1146,7 @@
           const showAllBtn = document.getElementById('cardFieldsShowAllBtn');
           if (showAllBtn) {
             showAllBtn.addEventListener('click', () => {
-              ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].forEach((k) => { state.cardFields[k] = true; });
+              cardFieldKeys.forEach((k) => { state.cardFields[k] = true; });
               if (typeof saveCardFields === 'function') saveCardFields();
               applyCardFieldsToDom();
             });
@@ -1138,7 +1154,7 @@
           const onlyImgBtn = document.getElementById('cardFieldsOnlyImgBtn');
           if (onlyImgBtn) {
             onlyImgBtn.addEventListener('click', () => {
-              ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].forEach((k) => { state.cardFields[k] = false; });
+              cardFieldKeys.forEach((k) => { state.cardFields[k] = false; });
               if (typeof saveCardFields === 'function') saveCardFields();
               applyCardFieldsToDom();
             });
@@ -1222,14 +1238,23 @@
 
       function sortGalleryItems(list) {
         const arr = list.slice();
-        if (state.gallerySort === 'title_asc') {
-          arr.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'de'));
-        } else if (state.gallerySort === 'title_desc') {
-          arr.sort((a, b) => (b.title || '').localeCompare(a.title || '', 'de'));
-        } else if (state.gallerySort === 'price_asc') {
-          arr.sort((a, b) => ((a.shopping && a.shopping.enabled ? Number(a.shopping.price || 0) : Infinity) - (b.shopping && b.shopping.enabled ? Number(b.shopping.price || 0) : Infinity)));
-        } else if (state.gallerySort === 'price_desc') {
-          arr.sort((a, b) => ((b.shopping && b.shopping.enabled ? Number(b.shopping.price || 0) : -1) - (a.shopping && a.shopping.enabled ? Number(a.shopping.price || 0) : -1)));
+        const dir = state.gallerySortDir === 'asc' ? 1 : -1;
+        const mode = state.gallerySort === 'newest' ? 'default' : (state.gallerySort || 'default');
+        if (mode === 'default') {
+          if (dir === 1) arr.reverse();
+        } else if (mode === 'date') {
+          arr.sort((a, b) => (getItemTimestamp(a) - getItemTimestamp(b)) * dir);
+        } else if (mode === 'title') {
+          arr.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'de') * dir);
+        } else if (mode === 'price') {
+          arr.sort((a, b) => {
+            const pa = (a.shopping && a.shopping.enabled) ? Number(a.shopping.price || 0) : null;
+            const pb = (b.shopping && b.shopping.enabled) ? Number(b.shopping.price || 0) : null;
+            if (pa === null && pb === null) return 0;
+            if (pa === null) return 1;
+            if (pb === null) return -1;
+            return (pa - pb) * dir;
+          });
         }
         return arr;
       }
@@ -1436,6 +1461,7 @@
 
         const isBulkSel = state.selectedGalleryIds.has(item.id);
         const missingDriveImg = !item.driveFileId && !item.localDataUrl;
+        const dateStr = formatShortDate(getItemTimestamp(item));
         return `
           <article class="item-card ${shopCardClass} ${isBulkSel ? 'bulk-selected' : ''} ${missingDriveImg ? 'no-drive-img' : ''}" data-item-id="${item.id}">
             <div class="item-thumb" data-open-item="${item.id}">
@@ -1465,7 +1491,10 @@
                 ${tagsHtml ? `<div class="item-tags">${tagsHtml}</div>` : ''}
               </div>
               <div class="item-meta">
-                <span>${linkUrl ? `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener" style="font-size:0.75rem;">↗ Quelle</a>` : ''}</span>
+                <span style="display:inline-flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap;">
+                  ${linkUrl ? `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener" style="font-size:0.75rem;">↗ Quelle</a>` : ''}
+                  ${dateStr ? `<span class="item-date" title="Erstellt am ${escapeHtml(dateStr)}">${escapeHtml(dateStr)}</span>` : ''}
+                </span>
                 <div class="item-actions">
                   <button class="btn-icon" data-toggle-shop="${item.id}" type="button" title="${shop ? 'Auf der Einkaufsliste (klicken zum Entfernen)' : 'Auf Einkaufsliste setzen'}" style="${shop ? 'background:var(--accent-fir); color:#fff;' : ''}">🛒</button>
                   <button class="btn-icon" data-edit-item="${item.id}" type="button" title="Bearbeiten">✎</button>
@@ -1950,6 +1979,7 @@
               newItem = {
                 id: uid('img'),
                 type: 'image',
+                createdAt: new Date().toISOString(),
                 localDataUrl: dataUrl,
                 title: file.name.replace(/\.[^.]+$/, ''),
                 sourceUrl: '',
@@ -1964,6 +1994,7 @@
               newItem = {
                 id: uid('img'),
                 type: 'image',
+                createdAt: new Date().toISOString(),
                 driveFileId: uploaded.id,
                 title: file.name.replace(/\.[^.]+$/, ''),
                 sourceUrl: '',
@@ -2747,6 +2778,7 @@
 
           fc.board.items.push({
             id: uid(finalType === 'image' ? 'img' : 'bm'),
+            createdAt: new Date().toISOString(),
             raindropId: row.id || undefined,
             type: finalType,
             driveFileId: driveFileId || undefined,
@@ -2885,6 +2917,7 @@
           content.board.items.unshift({
             id: uid('bm'),
             type: 'bookmark',
+            createdAt: new Date().toISOString(),
             url,
             previewImageUrl,
             title: title || url,
@@ -3055,6 +3088,7 @@
           fc.board.items.unshift({
             id: uid('ref'),
             type: 'ref',
+            createdAt: new Date().toISOString(),
             refFolderId,
             refItemId,
             shopping: { enabled: false, price: origPrice, quantity: 1, status: 'idea' }
