@@ -1107,6 +1107,7 @@
 
         const cardFieldsBtn = document.getElementById('galleryCardFieldsBtn');
         const cardFieldsPop = document.getElementById('galleryCardFieldsPopover');
+        const cardFieldKeys = ['title', 'note', 'tags', 'location', 'status', 'badges', 'date', 'actions'];
         const applyCardFieldsToDom = () => {
           const grid = container.querySelector('.gallery-grid');
           if (grid) {
@@ -1119,7 +1120,6 @@
             grid.className = cls;
           }
           const cf = state.cardFields || {};
-          const cardFieldKeys = ['title', 'note', 'tags', 'location', 'status', 'badges', 'date', 'actions'];
           const hiddenCount = cardFieldKeys.filter((k) => cf[k] === false).length;
           if (cardFieldsBtn) {
             cardFieldsBtn.classList.toggle('btn-oak', hiddenCount > 0);
