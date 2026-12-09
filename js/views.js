@@ -887,6 +887,18 @@
         }
       }
 
+      function getGalleryGridColsInfo() {
+        const cols = state.galleryCols || 'auto';
+        const num = Number(cols);
+        if (cols !== 'auto' && num >= 2 && num <= 6) {
+          return {
+            cls: num >= 5 ? 'custom-cols dense-cols' : 'custom-cols',
+            style: `style="--gallery-cols:${num};"`
+          };
+        }
+        return { cls: '', style: '' };
+      }
+
       function getGalleryCardVisibilityClasses() {
         const cf = state.cardFields || {};
         const cls = [];
@@ -933,7 +945,15 @@
             <button id="galleryCardFieldsBtn" class="btn btn-sm ${hiddenCount > 0 ? 'btn-oak' : ''}" type="button" title="Karten-Elemente ein-/ausblenden">
               👁️ Karten${hiddenCount > 0 ? ` (${cardFieldKeys.length - hiddenCount}/${cardFieldKeys.length})` : ''} ▾
             </button>
-            <div id="galleryCardFieldsPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; gap:6px;">
+            <div id="galleryCardFieldsPopover" class="canvas-options-popover hidden" style="min-width:225px; padding:10px; gap:6px;">
+              <div style="border-bottom:1px solid var(--border-color); padding-bottom:6px; margin-bottom:2px;">
+                <div style="font-size:0.74rem; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Spalten (Kachelansicht)</div>
+                <div class="pill-group" style="width:100%; justify-content:space-between;">
+                  ${['auto', '2', '3', '4', '5', '6'].map((c) => `
+                    <button type="button" class="pill-btn ${(state.galleryCols || 'auto') === c ? 'active' : ''}" data-gallery-cols="${c}" style="flex:1; padding:3px 5px; font-size:0.74rem;">${c === 'auto' ? 'Auto' : c}</button>
+                  `).join('')}
+                </div>
+              </div>
               <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:5px; margin-bottom:2px;">
                 <strong style="font-size:0.78rem;">Karten-Elemente</strong>
                 <div style="display:flex; gap:4px;">
@@ -1113,14 +1133,25 @@
         const applyCardFieldsToDom = () => {
           const grid = container.querySelector('.gallery-grid');
           if (grid) {
+            const colInfo = getGalleryGridColsInfo();
             grid.className = [
               'gallery-grid',
               state.galleryMode === 'list' ? 'list-mode' : '',
               state.gallerySelectMode ? 'select-mode' : '',
               state.galleryManualSort ? 'manual-sort-mode' : '',
+              colInfo.cls,
               getGalleryCardVisibilityClasses()
             ].filter(Boolean).join(' ');
+            const numCols = Number(state.galleryCols);
+            if ((state.galleryCols || 'auto') !== 'auto' && numCols >= 2 && numCols <= 6) {
+              grid.style.setProperty('--gallery-cols', String(numCols));
+            } else {
+              grid.style.removeProperty('--gallery-cols');
+            }
           }
+          container.querySelectorAll('[data-gallery-cols]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-gallery-cols') === (state.galleryCols || 'auto'));
+          });
           const tbl = container.querySelector('.gallery-table');
           if (tbl) {
             tbl.className = [
@@ -1147,6 +1178,13 @@
             cardFieldsPop.classList.toggle('hidden');
           });
           cardFieldsPop.addEventListener('click', (e) => e.stopPropagation());
+          cardFieldsPop.querySelectorAll('[data-gallery-cols]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.galleryCols = btn.getAttribute('data-gallery-cols') || 'auto';
+              try { localStorage.setItem(LS_KEYS.galleryCols, state.galleryCols); } catch (err) {}
+              applyCardFieldsToDom();
+            });
+          });
           cardFieldsPop.querySelectorAll('[data-card-field]').forEach((cb) => {
             cb.addEventListener('change', () => {
               state.cardFields[cb.getAttribute('data-card-field')] = cb.checked;
@@ -1242,7 +1280,10 @@
             ? '<div class="phase-placeholder">Keine passenden Elemente gefunden. Passe die Suche oder Filter an.</div>'
             : (state.galleryMode === 'list'
                 ? renderGalleryTableHtml(sortedEntries, [], null, null, true)
-                : `<div class="gallery-grid ${getGalleryCardVisibilityClasses()}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`)
+                : (() => {
+                    const colInfo = getGalleryGridColsInfo();
+                    return `<div class="gallery-grid ${colInfo.cls} ${getGalleryCardVisibilityClasses()}" ${colInfo.style}>${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`;
+                  })())
           }
         `;
         bindGalleryFilterControls(container, () => renderAllItemsGallery(container, statsEl), true);
@@ -1374,10 +1415,13 @@
 
           ${state.galleryMode === 'list'
             ? renderGalleryTableHtml(items, docs, linkedMap, folderId, false)
-            : `<div class="gallery-grid ${state.gallerySelectMode ? 'select-mode' : ''} ${state.galleryManualSort ? 'manual-sort-mode' : ''} ${getGalleryCardVisibilityClasses()}">
-                ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
-                ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
-              </div>`
+            : (() => {
+                const colInfo = getGalleryGridColsInfo();
+                return `<div class="gallery-grid ${state.gallerySelectMode ? 'select-mode' : ''} ${state.galleryManualSort ? 'manual-sort-mode' : ''} ${colInfo.cls} ${getGalleryCardVisibilityClasses()}" ${colInfo.style}>
+                  ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
+                  ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
+                </div>`;
+              })()
           }
         `;
 

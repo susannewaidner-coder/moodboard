@@ -775,6 +775,18 @@
       gap: 18px;
     }
 
+    .gallery-grid.custom-cols {
+      grid-template-columns: repeat(var(--gallery-cols, 3), minmax(0, 1fr));
+    }
+
+    .gallery-grid.custom-cols.dense-cols {
+      gap: 12px;
+    }
+
+    .gallery-grid.custom-cols.dense-cols .item-body {
+      padding: 8px 10px;
+    }
+
     .gallery-grid.list-mode {
       grid-template-columns: 1fr;
       gap: 10px;
@@ -2313,7 +2325,7 @@
     }
 
     @media (max-width: 600px) {
-      .gallery-grid {
+      .gallery-grid:not(.custom-cols) {
         grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
         gap: 10px;
       }

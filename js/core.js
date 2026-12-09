@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.20';
+      const APP_VERSION = 'v1.1.21';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -19,7 +19,8 @@
         lastQuickView: 'mb_last_quick_view',
         expandedFolders: 'mb_expanded_folders',
         sidebarScroll: 'mb_sidebar_scroll',
-        cardFields: 'mb_card_fields'
+        cardFields: 'mb_card_fields',
+        galleryCols: 'mb_gallery_cols'
       };
 
       const DEFAULT_CARD_FIELDS = {
@@ -130,6 +131,7 @@
           onlyWithoutLocation: false
         },
         cardFields: loadCardFields(),
+        galleryCols: localStorage.getItem(LS_KEYS.galleryCols) || 'auto',
         editingItemTags: new Set(),
         editingItemLocation: '',
         gallerySort: 'default',
