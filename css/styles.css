@@ -891,6 +891,52 @@
       display: block;
     }
 
+    .swatch-thumb-box {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      padding: 8px 10px;
+      box-sizing: border-box;
+    }
+
+    .swatch-hex-chip {
+      background: rgba(26, 28, 27, 0.65);
+      color: #FFFFFF;
+      font-family: monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      backdrop-filter: blur(4px);
+    }
+
+    .note-thumb-box {
+      width: 100%;
+      height: 100%;
+      padding: 14px 14px 28px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      background: linear-gradient(160deg, var(--card-bg) 0%, var(--card-subtle) 100%);
+      color: var(--text-secondary);
+      text-align: left;
+      overflow: hidden;
+    }
+
+    .note-thumb-preview {
+      font-size: 0.8rem;
+      line-height: 1.42;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      white-space: pre-line;
+    }
+
     .gallery-table .item-note {
       -webkit-line-clamp: 3;
       margin-top: 2px;

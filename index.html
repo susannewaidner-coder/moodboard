@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.21" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
 </head>
 <body>
   <div class="app-shell">
@@ -140,11 +140,16 @@
         <button id="searchScopeBtn" class="btn btn-sm" type="button" title="Suchbereich: Aktueller Ordner vs. Alle Ordner">📁 Ordner</button>
 
         <div class="topbar-actions">
-          <button id="addImageBtn" class="btn btn-oak btn-sm" type="button" data-folder-action="1">＋ Bild</button>
-          <button id="addBookmarkBtn" class="btn btn-sm" type="button" data-folder-action="1">🔗 Bookmark</button>
           <div id="topbarMoreWrap" class="canvas-options-wrap" data-folder-action="1">
-            <button id="topbarMoreMenuBtn" class="btn btn-sm" type="button" title="Weitere Ordner-Aktionen">⋯ Aktionen ▾</button>
-            <div id="topbarMorePopover" class="canvas-options-popover hidden" style="min-width:190px; padding:6px; right:0; left:auto;">
+            <button id="topbarMoreMenuBtn" class="btn btn-oak btn-sm" type="button" title="Elemente &amp; Dateien hinzufügen">＋ Hinzufügen ▾</button>
+            <div id="topbarMorePopover" class="canvas-options-popover hidden" style="min-width:205px; padding:6px; right:0; left:auto;">
+              <button id="addImageBtn" class="tree-menu-item" type="button">🖼️ Bild hochladen</button>
+              <button id="addBookmarkBtn" class="tree-menu-item" type="button">🔗 Web-Bookmark</button>
+              <button id="addSwatchBtn" class="tree-menu-item" type="button">🎨 Swatch (Farbfeld)</button>
+              <button id="addNoteBtn" class="tree-menu-item" type="button">📝 Textnotiz</button>
+              <button id="topbarAddFromInvBtn" class="tree-menu-item" data-project-only-action="1" type="button">📦 Aus Inventar</button>
+              <button id="topbarAddFromRecBtn" class="tree-menu-item" data-project-only-action="1" type="button">🍳 Aus Rezepten</button>
+              <div style="height:1px; background:var(--border-color); margin:4px 0;"></div>
               <button id="addDocBtn" class="tree-menu-item" type="button">📄 Neues Google Doc</button>
               <button id="aiScanBtn" class="tree-menu-item" type="button">🤖 KI Anreicherung</button>
               <button id="geminiPdfBtn" class="tree-menu-item" type="button">📑 Gemini-PDF</button>
@@ -259,6 +264,14 @@
       <div class="form-group">
         <label class="form-label" for="itemTitleInput">Titel</label>
         <input id="itemTitleInput" class="form-control" type="text" placeholder="z. B. Stabkerzen Salbei" />
+      </div>
+
+      <div class="form-group hidden" id="itemSwatchColorGroup">
+        <label class="form-label" for="itemSwatchColorHex">Farbe (Swatch)</label>
+        <div class="hex-color-pair">
+          <input id="itemSwatchColorInput" type="color" value="#C59B6D" title="Farbe wählen" />
+          <input id="itemSwatchColorHex" class="form-control hex-input" type="text" maxlength="7" value="#C59B6D" placeholder="#C59B6D" />
+        </div>
       </div>
 
       <div class="form-group" id="itemUrlGroup">
@@ -948,6 +961,8 @@
             <option value="all">Alle Typen</option>
             <option value="image">🖼️ Nur Bilder</option>
             <option value="bookmark">🔗 Nur Bookmarks</option>
+            <option value="swatch">🎨 Nur Swatches</option>
+            <option value="note">📝 Nur Textnotizen</option>
             <option value="ref">🔗 Verknüpfungen</option>
           </select>
         </div>
@@ -1027,9 +1042,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.21"></script>
-  <script defer src="js/views.js?v=1.1.21"></script>
-  <script defer src="js/canvas-home.js?v=1.1.21"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.21"></script>
+  <script defer src="js/core.js?v=1.1.22"></script>
+  <script defer src="js/views.js?v=1.1.22"></script>
+  <script defer src="js/canvas-home.js?v=1.1.22"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.22"></script>
 </body>
 </html>

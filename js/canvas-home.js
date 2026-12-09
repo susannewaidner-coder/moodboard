@@ -593,13 +593,17 @@
                          data-canvas-id="${rawItem.id}"
                          data-canvas-kind="item"
                          style="left:${c.x}px; top:${c.y}px; width:${c.w}px; height:${c.h}px; z-index:${c.z || 1}; ${brStyle} ${frameStyle} ${shadowStyle}">
-                      ${hasVisual
-                        ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" style="${imgStyle}" />`
-                        : `<div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; text-align:center; gap:6px; background:var(--card-bg);">
-                             <span style="font-size:1.8rem;">🔗</span>
-                             <strong style="font-size:0.82rem; color:var(--text-primary); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(item.title || 'Bookmark')}</strong>
-                             ${domain ? `<span style="font-size:0.7rem; color:var(--text-muted);">${escapeHtml(domain)}</span>` : ''}
-                           </div>`
+                      ${item.type === 'swatch'
+                        ? `<div class="swatch-thumb-box" style="background-color:${escapeHtml(item.swatchColor || '#C59B6D')};"><span class="swatch-hex-chip">${escapeHtml((item.swatchColor || '#C59B6D').toUpperCase())}</span></div>`
+                        : (item.type === 'note'
+                            ? `<div class="note-thumb-box"><strong style="font-size:0.86rem; color:var(--text-primary);">${escapeHtml(item.title || 'Notiz')}</strong>${item.note ? `<div class="note-thumb-preview">${escapeHtml(item.note)}</div>` : ''}</div>`
+                            : (hasVisual
+                                ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" style="${imgStyle}" />`
+                                : `<div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; text-align:center; gap:6px; background:var(--card-bg);">
+                                     <span style="font-size:1.8rem;">🔗</span>
+                                     <strong style="font-size:0.82rem; color:var(--text-primary); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(item.title || 'Bookmark')}</strong>
+                                     ${domain ? `<span style="font-size:0.7rem; color:var(--text-muted);">${escapeHtml(domain)}</span>` : ''}
+                                   </div>`))
                       }
                       ${ovHtml}
                       ${linkUrl ? `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener" data-canvas-link="1" title="Link öffnen" style="position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; background:rgba(26,28,27,0.72); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.78rem; text-decoration:none;">↗</a>` : ''}

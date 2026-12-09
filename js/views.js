@@ -700,6 +700,10 @@
           el.style.display = isFolderContext ? '' : 'none';
         });
 
+        document.querySelectorAll('[data-project-only-action="1"]').forEach((el) => {
+          el.style.display = (isFolderContext && !isInventoryFolder(state.activeFolderId) && !isRecipesFolder(state.activeFolderId)) ? '' : 'none';
+        });
+
         if (state.mode === 'unauthenticated') {
           breadEl.textContent = 'Start';
           titleEl.textContent = 'Willkommen in deinem Moodboard';
@@ -818,6 +822,8 @@
         const gf = state.galleryFilters || {};
         if (gf.type === 'image' && (item.type !== 'image' || item.isRef)) return false;
         if (gf.type === 'bookmark' && (item.type !== 'bookmark' || item.isRef)) return false;
+        if (gf.type === 'swatch' && item.type !== 'swatch') return false;
+        if (gf.type === 'note' && item.type !== 'note') return false;
         if (gf.type === 'ref' && !item.isRef) return false;
 
         if (gf.shopStatus && gf.shopStatus !== 'all') {
@@ -984,7 +990,7 @@
       function buildActiveFilterChipsHtml(includeScope = false) {
         if (countActiveGalleryFilters(includeScope) === 0) return '';
         const gf = state.galleryFilters || {};
-        const typeLabels = { image: '🖼️ Nur Bilder', bookmark: '🔗 Nur Bookmarks', ref: '🔗 Verknüpfungen' };
+        const typeLabels = { image: '🖼️ Nur Bilder', bookmark: '🔗 Nur Bookmarks', swatch: '🎨 Nur Swatches', note: '📝 Nur Textnotizen', ref: '🔗 Verknüpfungen' };
         const shopLabels = { shopping: '🛒 Einkaufsliste', idea: '💡 Idee', ordered: '📦 Bestellt', bought: '✅ Vorhanden' };
         const canvasLabels = { visible: '🎨 Auf Moodboard', hidden: '🙈 Ausgeblendet' };
         const scopeLabels = { projects: '📁 Nur Projekte', inventory: '📦 Nur Inventar', recipes: '🍳 Nur Rezepte', noDriveImg: '⚠️ Ohne Drive-Bild' };
@@ -1260,7 +1266,7 @@
           for (const rawItem of (data.board.items || [])) {
             const item = resolveBoardItem(rawItem, fId);
             if (rawItem.type === 'ref' && !item.isMissingRef) continue;
-            if (scope === 'noDriveImg' && (item.driveFileId || item.localDataUrl)) continue;
+            if (scope === 'noDriveImg' && (item.driveFileId || item.localDataUrl || item.type === 'swatch' || item.type === 'note')) continue;
             if (matchesSearch(item)) {
               allItems.push({ item, folderId: fId, folderName: fLabel });
             }
@@ -1376,7 +1382,6 @@
           <div class="gallery-toolbar">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               ${buildGalleryFilterControlsHtml(false)}
-              ${!isInvFolder && !isRecipesFolder(folderId) ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button><button id="openRecipesPickerBtn" class="btn btn-sm" type="button" title="Rezepte hier verknüpfen">🍳 Aus Rezepten</button>' : ''}
               <button id="toggleManualSortBtn" class="btn btn-sm ${state.galleryManualSort ? 'btn-primary' : ''}" type="button" title="Karten per Drag &amp; Drop oder Pfeilen manuell sortieren">↕️ Sortieren</button>
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
             </div>
@@ -1481,10 +1486,6 @@
         const bulkDel = document.getElementById('bulkDeleteBtn');
         if (bulkDel) bulkDel.addEventListener('click', () => bulkDeleteItems(folderId));
 
-        const invPickBtn = document.getElementById('openInventoryPickerBtn');
-        if (invPickBtn) invPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'inventory'));
-        const recPickBtn = document.getElementById('openRecipesPickerBtn');
-        if (recPickBtn) recPickBtn.addEventListener('click', () => openInventoryPickerModal(folderId, 'recipes'));
         bindGalleryFilterControls(container, () => renderGalleryView(container, statsEl, folderId));
 
         const dz = document.getElementById('galleryDropzone');
@@ -1520,7 +1521,9 @@
       }
 
       function getItemViewMeta(item) {
-        const badge = item.type === 'image' ? 'Bild' : 'Bookmark';
+        const badge = item.type === 'swatch'
+          ? 'Swatch'
+          : (item.type === 'note' ? 'Notiz' : (item.type === 'image' ? 'Bild' : 'Bookmark'));
         const tagsHtml = (item.tags || []).map((t) => `<span class="item-tag-pill">#${escapeHtml(t)}</span>`).join('');
         const thumbSrc = item.localDataUrl || item.previewImageUrl || '';
         const shop = item.shopping && item.shopping.enabled ? item.shopping : null;
@@ -1535,7 +1538,7 @@
           : `${shopPrefix}${shopLabels[shopStatus] || '💡 Idee'}`;
         const linkUrl = item.url || item.sourceUrl || '';
         const isBulkSel = state.selectedGalleryIds.has(item.id);
-        const missingDriveImg = !item.driveFileId && !item.localDataUrl;
+        const missingDriveImg = (item.type === 'image' || item.type === 'bookmark') && !item.driveFileId && !item.localDataUrl;
         const dateStr = formatShortDate(getItemTimestamp(item));
         return { badge, tagsHtml, thumbSrc, shop, shopStatus, shopCardClass, badgeText, linkUrl, isBulkSel, missingDriveImg, dateStr };
       }
@@ -1562,11 +1565,15 @@
             ` : ''}
             <td>
               <div class="gallery-table-thumb" data-open-item="${item.id}">
-                ${m.thumbSrc
-                  ? `<img src="${escapeHtml(m.thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
-                  : (item.driveFileId
-                      ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
-                      : `<span>🔗</span>`)
+                ${item.type === 'swatch'
+                  ? `<div style="width:100%; height:100%; background-color:${escapeHtml(item.swatchColor || '#C59B6D')};" title="${escapeHtml((item.swatchColor || '#C59B6D').toUpperCase())}"></div>`
+                  : (item.type === 'note'
+                      ? '<span style="font-size:1.3rem;">📝</span>'
+                      : (m.thumbSrc
+                          ? `<img src="${escapeHtml(m.thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
+                          : (item.driveFileId
+                              ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
+                              : `<span>🔗</span>`)))
                 }
               </div>
             </td>
@@ -1691,11 +1698,15 @@
           <article class="item-card ${shopCardClass} ${isBulkSel ? 'bulk-selected' : ''} ${missingDriveImg ? 'no-drive-img' : ''}" data-item-id="${item.id}">
             <div class="item-thumb" data-open-item="${item.id}">
               <input type="checkbox" class="item-select-cb" data-select-item="${item.id}" ${isBulkSel ? 'checked' : ''} title="Auswählen" />
-              ${thumbSrc
-                ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
-                : (item.driveFileId
-                    ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
-                    : `<div class="doc-icon-box"><span>🔗</span><span class="doc-icon-label">Web-Link</span></div>`)
+              ${item.type === 'swatch'
+                ? `<div class="swatch-thumb-box" style="background-color:${escapeHtml(item.swatchColor || '#C59B6D')};"><span class="swatch-hex-chip">${escapeHtml((item.swatchColor || '#C59B6D').toUpperCase())}</span></div>`
+                : (item.type === 'note'
+                    ? `<div class="note-thumb-box"><div style="font-size:1.2rem;">📝</div><div class="note-thumb-preview">${escapeHtml(item.note || item.title || 'Textnotiz')}</div></div>`
+                    : (thumbSrc
+                        ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
+                        : (item.driveFileId
+                            ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
+                            : `<div class="doc-icon-box"><span>🔗</span><span class="doc-icon-label">Web-Link</span></div>`)))
               }
               <span class="item-type-badge">${badge}</span>
               ${item.isRef ? (isRecipesFolder(item.targetFolderId) ? '<span class="item-ref-badge" title="Verknüpftes Rezept">🍳 Rezept</span>' : '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventar">🔗 Inventar</span>') : ''}
@@ -2421,14 +2432,16 @@
         openModal('itemModal');
       }
 
-      function openItemModal(item = null) {
+      function openItemModal(item = null, newType = 'bookmark') {
         if (!state.activeFolderId && !item) {
           uiAlert('Bitte wähle zuerst einen Ordner aus.');
           return;
         }
         state.editingItem = item;
+        state.creatingItemType = item ? null : (newType || 'bookmark');
         const resolved = item ? resolveBoardItem(item) : null;
         const dataItem = resolved || item;
+        const modalType = dataItem ? dataItem.type : state.creatingItemType;
         const isRef = !!(item && item.type === 'ref');
         const showRefBanner = isRef && !isInventoryFolder(state.activeFolderId);
         const banner = document.getElementById('itemRefInfoBanner');
@@ -2461,12 +2474,27 @@
           }
         }
 
-        const isBookmark = !dataItem || dataItem.type === 'bookmark';
-        document.getElementById('itemModalTitle').textContent = item ? 'Element bearbeiten' : 'Neues Web-Bookmark';
+        const isBookmark = modalType === 'bookmark';
+        const isSwatch = modalType === 'swatch';
+        const isNote = modalType === 'note';
+        const modalTitles = { swatch: 'Neuer Swatch', note: 'Neue Textnotiz', bookmark: 'Neues Web-Bookmark' };
+        document.getElementById('itemModalTitle').textContent = item ? 'Element bearbeiten' : (modalTitles[modalType] || 'Neues Element');
         document.getElementById('itemTitleInput').value = dataItem ? (dataItem.title || '') : '';
         document.getElementById('itemUrlInput').value = dataItem ? (dataItem.url || dataItem.sourceUrl || '') : '';
         document.getElementById('itemPreviewInput').value = dataItem ? (dataItem.previewImageUrl || '') : '';
         document.getElementById('itemNoteInput').value = dataItem ? (dataItem.note || '') : '';
+
+        const swatchGroup = document.getElementById('itemSwatchColorGroup');
+        if (swatchGroup) {
+          swatchGroup.classList.toggle('hidden', !isSwatch);
+          const swCol = (dataItem && dataItem.swatchColor) ? dataItem.swatchColor : '#C59B6D';
+          const swInp = document.getElementById('itemSwatchColorInput');
+          const swHex = document.getElementById('itemSwatchColorHex');
+          if (swInp) swInp.value = swCol;
+          if (swHex) swHex.value = swCol.toUpperCase();
+        }
+        const urlGroup = document.getElementById('itemUrlGroup');
+        if (urlGroup) urlGroup.style.display = (isSwatch || isNote) ? 'none' : 'block';
 
         const locSelect = document.getElementById('itemLocationSelect');
         if (locSelect) {
@@ -2486,7 +2514,7 @@
         const repStatus = document.getElementById('itemReplaceImageStatus');
         const repInput = document.getElementById('itemReplaceImageInput');
         if (repInput) repInput.value = '';
-        if (repGroup) repGroup.style.display = item ? 'block' : 'none';
+        if (repGroup) repGroup.style.display = (item && !isSwatch && !isNote) ? 'block' : 'none';
         if (repStatus && dataItem) {
           if (dataItem.driveFileId) repStatus.textContent = '✅ In Google Drive gespeichert';
           else if (dataItem.localDataUrl) repStatus.textContent = '✅ Lokal im Projekt gespeichert';
@@ -2657,6 +2685,10 @@
       document.getElementById('exitDemoBtn').addEventListener('click', requestGoogleSignIn);
 
       document.getElementById('newRootFolderBtn').addEventListener('click', () => {
+        document.querySelectorAll('[data-project-only-action="1"]').forEach((el) => {
+          el.style.display = (isFolderContext && !isInventoryFolder(state.activeFolderId) && !isRecipesFolder(state.activeFolderId)) ? '' : 'none';
+        });
+
         if (state.mode === 'unauthenticated') {
           uiAlert('Bitte verbinde dich zuerst mit Google Drive oder starte den Demo-Modus.');
           return;
@@ -2757,7 +2789,28 @@
       document.getElementById('itemUrlInput').addEventListener('paste', () => setTimeout(() => fetchBookmarkMetadata(false), 60));
       document.getElementById('itemPreviewInput').addEventListener('input', updateBookmarkPreviewThumb);
 
-      document.getElementById('addBookmarkBtn').addEventListener('click', () => openItemModal(null));
+      document.getElementById('addBookmarkBtn').addEventListener('click', () => openItemModal(null, 'bookmark'));
+      const addSwatchBtn = document.getElementById('addSwatchBtn');
+      if (addSwatchBtn) addSwatchBtn.addEventListener('click', () => openItemModal(null, 'swatch'));
+      const addNoteBtn = document.getElementById('addNoteBtn');
+      if (addNoteBtn) addNoteBtn.addEventListener('click', () => openItemModal(null, 'note'));
+      const topbarInvBtn = document.getElementById('topbarAddFromInvBtn');
+      if (topbarInvBtn) topbarInvBtn.addEventListener('click', () => {
+        if (state.activeFolderId) openInventoryPickerModal(state.activeFolderId, 'inventory');
+      });
+      const topbarRecBtn = document.getElementById('topbarAddFromRecBtn');
+      if (topbarRecBtn) topbarRecBtn.addEventListener('click', () => {
+        if (state.activeFolderId) openInventoryPickerModal(state.activeFolderId, 'recipes');
+      });
+      const swColorInp = document.getElementById('itemSwatchColorInput');
+      const swColorHex = document.getElementById('itemSwatchColorHex');
+      if (swColorInp && swColorHex) {
+        swColorInp.addEventListener('input', () => { swColorHex.value = swColorInp.value.toUpperCase(); });
+        swColorHex.addEventListener('input', () => {
+          const v = swColorHex.value.trim();
+          if (/^#[0-9a-fA-F]{6}$/.test(v)) swColorInp.value = v;
+        });
+      }
 
       /* ========================================================================
          12b. RAINDROP CSV IMPORTER
@@ -3184,8 +3237,12 @@
             if (resolved && resolved.targetItem) {
               const orig = resolved.targetItem;
               orig.title = title || 'Ohne Titel';
-              if (orig.type === 'image') orig.sourceUrl = url;
-              else {
+              if (orig.type === 'swatch') {
+                const rawHex = (document.getElementById('itemSwatchColorHex')?.value || document.getElementById('itemSwatchColorInput')?.value || '#C59B6D').trim();
+                orig.swatchColor = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toUpperCase() : (orig.swatchColor || '#C59B6D');
+              } else if (orig.type === 'image') {
+                orig.sourceUrl = url;
+              } else if (orig.type !== 'note') {
                 orig.url = url;
                 orig.previewImageUrl = previewImageUrl;
               }
@@ -3200,8 +3257,12 @@
             scheduleBoardSave(found ? found.fId : state.activeFolderId);
           } else {
             state.editingItem.title = title || 'Ohne Titel';
-            if (state.editingItem.type === 'image') state.editingItem.sourceUrl = url;
-            else {
+            if (state.editingItem.type === 'swatch') {
+              const rawHex = (document.getElementById('itemSwatchColorHex')?.value || document.getElementById('itemSwatchColorInput')?.value || '#C59B6D').trim();
+              state.editingItem.swatchColor = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toUpperCase() : (state.editingItem.swatchColor || '#C59B6D');
+            } else if (state.editingItem.type === 'image') {
+              state.editingItem.sourceUrl = url;
+            } else if (state.editingItem.type !== 'note') {
               state.editingItem.url = url;
               state.editingItem.previewImageUrl = previewImageUrl;
             }
@@ -3213,21 +3274,51 @@
             scheduleBoardSave(found ? found.fId : state.activeFolderId);
           }
         } else {
-          if (!url) { uiAlert('Bitte gib eine URL ein.'); return; }
           const content = state.folderContents[state.activeFolderId];
-          content.board.items.unshift({
-            id: uid('bm'),
-            type: 'bookmark',
-            createdAt: new Date().toISOString(),
-            url,
-            previewImageUrl,
-            title: title || url,
-            note,
-            location,
-            tags,
-            shopping
-          });
-          scheduleBoardSave(state.activeFolderId);
+          if (state.creatingItemType === 'swatch') {
+            const rawHex = (document.getElementById('itemSwatchColorHex')?.value || document.getElementById('itemSwatchColorInput')?.value || '#C59B6D').trim();
+            const swatchColor = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toUpperCase() : '#C59B6D';
+            content.board.items.unshift({
+              id: uid('sw'),
+              type: 'swatch',
+              createdAt: new Date().toISOString(),
+              swatchColor,
+              title: title || swatchColor,
+              note,
+              location,
+              tags,
+              shopping
+            });
+            scheduleBoardSave(state.activeFolderId);
+          } else if (state.creatingItemType === 'note') {
+            if (!title && !note) { uiAlert('Bitte gib einen Titel oder Text für die Notiz ein.'); return; }
+            content.board.items.unshift({
+              id: uid('note'),
+              type: 'note',
+              createdAt: new Date().toISOString(),
+              title: title || 'Notiz',
+              note,
+              location,
+              tags,
+              shopping
+            });
+            scheduleBoardSave(state.activeFolderId);
+          } else {
+            if (!url) { uiAlert('Bitte gib eine URL ein.'); return; }
+            content.board.items.unshift({
+              id: uid('bm'),
+              type: 'bookmark',
+              createdAt: new Date().toISOString(),
+              url,
+              previewImageUrl,
+              title: title || url,
+              note,
+              location,
+              tags,
+              shopping
+            });
+            scheduleBoardSave(state.activeFolderId);
+          }
         }
         closeModal('itemModal');
         renderMainView();
