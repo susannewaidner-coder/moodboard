@@ -1113,13 +1113,22 @@
         const applyCardFieldsToDom = () => {
           const grid = container.querySelector('.gallery-grid');
           if (grid) {
-            const cls = [
+            grid.className = [
               'gallery-grid',
               state.galleryMode === 'list' ? 'list-mode' : '',
               state.gallerySelectMode ? 'select-mode' : '',
+              state.galleryManualSort ? 'manual-sort-mode' : '',
               getGalleryCardVisibilityClasses()
             ].filter(Boolean).join(' ');
-            grid.className = cls;
+          }
+          const tbl = container.querySelector('.gallery-table');
+          if (tbl) {
+            tbl.className = [
+              'gallery-table',
+              state.gallerySelectMode ? 'select-mode' : '',
+              state.galleryManualSort ? 'manual-sort-mode' : '',
+              getGalleryCardVisibilityClasses()
+            ].filter(Boolean).join(' ');
           }
           const cf = state.cardFields || {};
           const hiddenCount = cardFieldKeys.filter((k) => cf[k] === false).length;
@@ -1231,7 +1240,9 @@
           </div>
           ${sortedEntries.length === 0
             ? '<div class="phase-placeholder">Keine passenden Elemente gefunden. Passe die Suche oder Filter an.</div>'
-            : `<div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${getGalleryCardVisibilityClasses()}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`
+            : (state.galleryMode === 'list'
+                ? renderGalleryTableHtml(sortedEntries, [], null, null, true)
+                : `<div class="gallery-grid ${getGalleryCardVisibilityClasses()}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`)
           }
         `;
         bindGalleryFilterControls(container, () => renderAllItemsGallery(container, statsEl), true);
@@ -1361,10 +1372,13 @@
             </button>
           </div>
 
-          <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''} ${state.galleryManualSort ? 'manual-sort-mode' : ''} ${getGalleryCardVisibilityClasses()}">
-            ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
-            ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
-          </div>
+          ${state.galleryMode === 'list'
+            ? renderGalleryTableHtml(items, docs, linkedMap, folderId, false)
+            : `<div class="gallery-grid ${state.gallerySelectMode ? 'select-mode' : ''} ${state.galleryManualSort ? 'manual-sort-mode' : ''} ${getGalleryCardVisibilityClasses()}">
+                ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
+                ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
+              </div>`
+          }
         `;
 
         document.getElementById('toggleManualSortBtn').addEventListener('click', async () => {
@@ -1461,7 +1475,7 @@
         bindGalleryItemEvents(container, folderId);
       }
 
-      function renderItemCardHtml(item, folderLabel = '', linkedProjects = []) {
+      function getItemViewMeta(item) {
         const badge = item.type === 'image' ? 'Bild' : 'Bookmark';
         const tagsHtml = (item.tags || []).map((t) => `<span class="item-tag-pill">#${escapeHtml(t)}</span>`).join('');
         const thumbSrc = item.localDataUrl || item.previewImageUrl || '';
@@ -1476,10 +1490,159 @@
           ? `${shopPrefix}${shopLabels[shopStatus] || '💡 Idee'} · ${priceVal.toFixed(2)} €`
           : `${shopPrefix}${shopLabels[shopStatus] || '💡 Idee'}`;
         const linkUrl = item.url || item.sourceUrl || '';
-
         const isBulkSel = state.selectedGalleryIds.has(item.id);
         const missingDriveImg = !item.driveFileId && !item.localDataUrl;
         const dateStr = formatShortDate(getItemTimestamp(item));
+        return { badge, tagsHtml, thumbSrc, shop, shopStatus, shopCardClass, badgeText, linkUrl, isBulkSel, missingDriveImg, dateStr };
+      }
+
+      function renderItemTableRowHtml(item, folderLabel = '', linkedProjects = []) {
+        const m = getItemViewMeta(item);
+        const linkedHtml = linkedProjects.length > 0 ? (() => {
+          const namesTitle = linkedProjects.map((p) => p.name).join(', ');
+          const linkedText = linkedProjects.length === 1 ? `🔗 ${linkedProjects[0].name}` : `🔗 In ${linkedProjects.length} Projekten`;
+          return `<div><button type="button" data-open-linked-projects="${item.id}" title="Verknüpft in: ${escapeHtml(namesTitle)}" style="background:none; border:none; padding:2px 0; font-size:0.74rem; color:var(--accent-oak); cursor:pointer; text-align:left; font-weight:500;">${escapeHtml(linkedText)}</button></div>`;
+        })() : '';
+        const refBadge = item.isRef ? (isRecipesFolder(item.targetFolderId) ? '<span class="item-tag-pill">🍳 Rezept</span>' : '<span class="item-tag-pill">🔗 Inventar</span>') : '';
+        return `
+          <tr class="item-card ${m.isBulkSel ? 'bulk-selected' : ''}" data-item-id="${item.id}">
+            ${state.gallerySelectMode ? `<td><input type="checkbox" data-select-item="${item.id}" ${m.isBulkSel ? 'checked' : ''} title="Auswählen" style="width:18px; height:18px; accent-color:var(--accent-fir); cursor:pointer;" /></td>` : ''}
+            ${state.galleryManualSort ? `
+              <td>
+                <div class="item-sort-controls">
+                  <button type="button" data-sort-move="-1" data-sort-id="${item.id}" title="Nach oben verschieben" aria-label="Nach oben verschieben">▲</button>
+                  <span class="item-sort-sep" aria-hidden="true"></span>
+                  <button type="button" data-sort-move="1" data-sort-id="${item.id}" title="Nach unten verschieben" aria-label="Nach unten verschieben">▼</button>
+                </div>
+              </td>
+            ` : ''}
+            <td>
+              <div class="gallery-table-thumb" data-open-item="${item.id}">
+                ${m.thumbSrc
+                  ? `<img src="${escapeHtml(m.thumbSrc)}" alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId || ''}" loading="lazy" />`
+                  : (item.driveFileId
+                      ? `<img alt="${escapeHtml(item.title)}" data-drive-img="${item.driveFileId}" loading="lazy" />`
+                      : `<span>🔗</span>`)
+                }
+              </div>
+            </td>
+            <td style="min-width:210px; max-width:340px;">
+              <div class="item-title" style="cursor:pointer;" data-open-item="${item.id}">${escapeHtml(item.title || 'Ohne Titel')}</div>
+              ${item.note ? `<p class="item-note">${escapeHtml(item.note)}</p>` : ''}
+              ${folderLabel ? `<div style="font-size:0.72rem; color:var(--accent-oak); margin-top:2px;">📁 ${escapeHtml(folderLabel)}</div>` : ''}
+              ${linkedHtml}
+              ${m.linkUrl ? `<div style="margin-top:2px;"><a href="${escapeHtml(m.linkUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;">↗ Quelle</a></div>` : ''}
+            </td>
+            <td class="col-badges" style="white-space:nowrap;">
+              <span class="item-tag-pill">${m.badge}</span>
+              ${refBadge}
+              ${m.missingDriveImg ? '<div><span class="item-no-drive-pill">⚠️ Kein Drive-Bild</span></div>' : ''}
+            </td>
+            <td class="col-tags" style="min-width:130px;">
+              ${m.tagsHtml ? `<div class="item-tags">${m.tagsHtml}</div>` : '<span style="color:var(--text-muted);">—</span>'}
+            </td>
+            <td class="col-location" style="white-space:nowrap;">
+              ${item.location ? `<span class="item-loc-pill">📍 ${escapeHtml(item.location)}</span>` : '<span style="color:var(--text-muted);">—</span>'}
+            </td>
+            <td class="col-status" style="white-space:nowrap;">
+              <span class="gallery-table-status status-${m.shopStatus}">${escapeHtml(m.badgeText)}</span>
+            </td>
+            <td class="col-date" style="white-space:nowrap;">
+              <span class="item-date">${m.dateStr ? escapeHtml(m.dateStr) : '—'}</span>
+            </td>
+            <td class="col-actions" style="white-space:nowrap;">
+              <div class="item-actions" style="justify-content:flex-end;">
+                <button class="btn-icon" data-toggle-shop="${item.id}" type="button" title="${m.shop ? 'Auf der Einkaufsliste (klicken zum Entfernen)' : 'Auf Einkaufsliste setzen'}" style="${m.shop ? 'background:var(--accent-fir); color:#fff;' : ''}">🛒</button>
+                <button class="btn-icon" data-edit-item="${item.id}" type="button" title="Bearbeiten">✎</button>
+                <button class="btn-icon" data-item-menu="${item.id}" type="button" title="Weitere Aktionen">⋯</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+
+      function renderDriveDocTableRowHtml(df, folderId = state.activeFolderId) {
+        let icon = '📄';
+        let label = 'Datei';
+        if (df.mimeType.includes('document')) { icon = '📝'; label = 'Google Doc'; }
+        else if (df.mimeType.includes('spreadsheet')) { icon = '📊'; label = 'Google Sheet'; }
+        else if (df.mimeType.includes('pdf')) { icon = '📕'; label = 'PDF'; }
+        const fc = folderId ? state.folderContents[folderId] : null;
+        const dm = (fc && fc.board && fc.board.docMeta && fc.board.docMeta[df.id]) ? fc.board.docMeta[df.id] : {};
+        const displayTitle = dm.title || df.name;
+        const dmTagsHtml = (Array.isArray(dm.tags) ? dm.tags : []).map((t) => `<span class="item-tag-pill">#${escapeHtml(t)}</span>`).join('');
+        const dmLinkUrl = dm.url || '';
+        const isBulkSel = state.selectedGalleryIds.has('doc:' + df.id);
+        const isPdf = df.mimeType.includes('pdf');
+        const cachedPdfThumb = isPdf ? state.objectUrls.get('pdfthumb:' + df.id) : '';
+        const dateStr = df.modifiedTime ? formatShortDate(Date.parse(df.modifiedTime)) : '';
+        return `
+          <tr class="item-card ${isBulkSel ? 'bulk-selected' : ''}" data-doc-id="${df.id}">
+            ${state.gallerySelectMode ? `<td><input type="checkbox" data-select-doc="${df.id}" ${isBulkSel ? 'checked' : ''} title="Auswählen" style="width:18px; height:18px; accent-color:var(--accent-fir); cursor:pointer;" /></td>` : ''}
+            ${state.galleryManualSort ? '<td></td>' : ''}
+            <td>
+              <a class="gallery-table-thumb" data-doc-thumb="${df.id}" href="${escapeHtml(df.webViewLink || '#')}" target="_blank" rel="noopener" style="text-decoration:none;">
+                ${isPdf ? `<img data-pdf-thumb="${df.id}" src="${cachedPdfThumb ? escapeHtml(cachedPdfThumb) : ''}" alt="${escapeHtml(displayTitle)}" style="display:${cachedPdfThumb ? 'block' : 'none'};" />` : ''}
+                <span style="${cachedPdfThumb ? 'display:none;' : ''}">${icon}</span>
+              </a>
+            </td>
+            <td style="min-width:210px; max-width:340px;">
+              <div class="item-title">${escapeHtml(displayTitle)}</div>
+              ${dm.note ? `<p class="item-note">${escapeHtml(dm.note)}</p>` : ''}
+              ${dmLinkUrl ? `<div style="margin-top:2px;"><a href="${escapeHtml(dmLinkUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;">↗ Quelle</a></div>` : ''}
+            </td>
+            <td class="col-badges" style="white-space:nowrap;"><span class="item-tag-pill">${label}</span></td>
+            <td class="col-tags" style="min-width:130px;">${dmTagsHtml ? `<div class="item-tags">${dmTagsHtml}</div>` : '<span style="color:var(--text-muted);">—</span>'}</td>
+            <td class="col-location" style="white-space:nowrap;">${dm.location ? `<span class="item-loc-pill">📍 ${escapeHtml(dm.location)}</span>` : '<span style="color:var(--text-muted);">—</span>'}</td>
+            <td class="col-status" style="white-space:nowrap;"><span style="color:var(--text-muted);">—</span></td>
+            <td class="col-date" style="white-space:nowrap;"><span class="item-date">${dateStr ? escapeHtml(dateStr) : '—'}</span></td>
+            <td class="col-actions" style="white-space:nowrap;">
+              <div class="item-actions" style="justify-content:flex-end;">
+                <a class="btn-icon" href="${escapeHtml(df.webViewLink || '#')}" target="_blank" rel="noopener" title="In Google Drive öffnen">↗</a>
+                <button class="btn-icon" data-rename-doc="${df.id}" type="button" title="Metadaten &amp; Namen bearbeiten">✎</button>
+                <button class="btn-icon" data-doc-menu="${df.id}" type="button" title="Weitere Aktionen">⋯</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+
+      function renderGalleryTableHtml(items, docs, linkedMap, folderId, isAllItems = false) {
+        const cls = [
+          'gallery-table',
+          state.gallerySelectMode ? 'select-mode' : '',
+          state.galleryManualSort ? 'manual-sort-mode' : '',
+          getGalleryCardVisibilityClasses()
+        ].filter(Boolean).join(' ');
+        return `
+          <div class="gallery-table-wrap">
+            <table class="${cls}">
+              <thead>
+                <tr>
+                  ${state.gallerySelectMode ? '<th style="width:32px;"></th>' : ''}
+                  ${state.galleryManualSort ? '<th style="width:64px;">Reihenf.</th>' : ''}
+                  <th style="width:64px;">Bild</th>
+                  <th>Titel &amp; Beschreibung</th>
+                  <th class="col-badges">Typ</th>
+                  <th class="col-tags">Tags</th>
+                  <th class="col-location">Lagerort</th>
+                  <th class="col-status">Status &amp; Preis</th>
+                  <th class="col-date">Datum</th>
+                  <th class="col-actions" style="text-align:right;">Aktionen</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${items.map((it) => renderItemTableRowHtml(it, isAllItems ? (it._folderLabel || '') : '', linkedMap ? (linkedMap.get(it.id) || []) : [])).join('')}
+                ${docs.map((df) => renderDriveDocTableRowHtml(df, folderId)).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function renderItemCardHtml(item, folderLabel = '', linkedProjects = []) {
+        const m = getItemViewMeta(item);
+        const { badge, tagsHtml, thumbSrc, shop, shopStatus, shopCardClass, badgeText, linkUrl, isBulkSel, missingDriveImg, dateStr } = m;
         return `
           <article class="item-card ${shopCardClass} ${isBulkSel ? 'bulk-selected' : ''} ${missingDriveImg ? 'no-drive-img' : ''}" data-item-id="${item.id}">
             <div class="item-thumb" data-open-item="${item.id}">
