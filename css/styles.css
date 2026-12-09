@@ -855,7 +855,9 @@
       letter-spacing: 0.03em;
     }
 
-    .gallery-grid.list-mode .item-type-badge {
+    .gallery-grid.list-mode .item-type-badge,
+    .gallery-grid.list-mode .item-ref-badge,
+    .gallery-grid.list-mode .price-badge {
       display: none;
     }
 
