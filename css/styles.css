@@ -2097,49 +2097,71 @@
       right: 8px;
       z-index: 6;
       display: none;
-      gap: 4px;
-      background: rgba(26, 28, 27, 0.72);
-      padding: 3px;
-      border-radius: var(--radius-sm);
-      backdrop-filter: blur(4px);
+      align-items: center;
+      gap: 1px;
+      background: rgba(28, 30, 29, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 2px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      transition: opacity 0.15s ease, background-color 0.15s ease;
     }
 
     .gallery-grid.manual-sort-mode .item-sort-controls {
       display: inline-flex;
     }
 
+    .item-sort-sep {
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
     .item-sort-controls button {
-      width: 26px;
-      height: 24px;
+      width: 24px;
+      height: 22px;
       border: none;
-      border-radius: 5px;
-      background: rgba(255, 255, 255, 0.92);
-      color: #2C2E2D;
-      font-size: 0.74rem;
-      font-weight: 700;
+      border-radius: 999px;
+      background: transparent;
+      color: #FFFFFF;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       padding: 0;
+      transition: background-color 0.12s ease;
+    }
+
+    .item-sort-controls button:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
     }
 
     .item-sort-controls button:disabled {
-      opacity: 0.38;
+      opacity: 0.35;
       cursor: default;
     }
 
     .gallery-grid.list-mode .item-sort-controls {
       position: static;
-      background: transparent;
-      padding: 0;
+      background: var(--card-subtle);
+      border: 1px solid var(--border-color);
+      box-shadow: none;
+      padding: 2px;
       margin-right: 4px;
     }
 
+    .gallery-grid.list-mode .item-sort-sep {
+      background: var(--border-color);
+    }
+
     .gallery-grid.list-mode .item-sort-controls button {
-      border: 1px solid var(--border-color);
-      background: var(--card-bg);
+      background: transparent;
       color: var(--text-primary);
+    }
+
+    .gallery-grid.list-mode .item-sort-controls button:hover:not(:disabled) {
+      background: var(--card-bg);
     }
 
     .bulk-action-bar {

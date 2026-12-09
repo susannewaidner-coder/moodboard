@@ -1494,8 +1494,13 @@
               ${item.isRef ? (isRecipesFolder(item.targetFolderId) ? '<span class="item-ref-badge" title="Verknüpftes Rezept">🍳 Rezept</span>' : '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventar">🔗 Inventar</span>') : ''}
               <span class="price-badge status-${shopStatus}">${badgeText}</span>
               <div class="item-sort-controls">
-                <button type="button" data-sort-move="-1" data-sort-id="${item.id}" title="Nach vorne verschieben">◀</button>
-                <button type="button" data-sort-move="1" data-sort-id="${item.id}" title="Nach hinten verschieben">▶</button>
+                <button type="button" data-sort-move="-1" data-sort-id="${item.id}" title="Nach vorne verschieben" aria-label="Nach vorne verschieben">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 3 5 8 10 13"/></svg>
+                </button>
+                <span class="item-sort-sep" aria-hidden="true"></span>
+                <button type="button" data-sort-move="1" data-sort-id="${item.id}" title="Nach hinten verschieben" aria-label="Nach hinten verschieben">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 3 11 8 6 13"/></svg>
+                </button>
               </div>
             </div>
             <div class="item-body">
