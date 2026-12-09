@@ -817,6 +817,15 @@
       min-width: 760px;
     }
 
+    .gallery-table tr.item-card {
+      display: table-row;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      background: transparent;
+      overflow: visible;
+    }
+
     .gallery-table thead th {
       text-align: left;
       padding: 9px 10px;
