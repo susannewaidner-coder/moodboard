@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.16';
+      const APP_VERSION = 'v1.1.17';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -87,6 +87,7 @@
         saveTimers: {},
         selectedGalleryIds: new Set(),
         gallerySelectMode: false,
+        galleryManualSort: false,
         editingItem: null,
         pendingConflict: null,
         canvasZoom: 1,

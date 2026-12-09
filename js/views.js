@@ -1084,12 +1084,14 @@
         document.getElementById('gallerySortSelect').addEventListener('change', (e) => {
           state.gallerySort = e.target.value;
           state.gallerySortDir = (state.gallerySort === 'title' || state.gallerySort === 'price') ? 'asc' : 'desc';
+          if (state.gallerySort !== 'default') state.galleryManualSort = false;
           onUpdate();
         });
         const sortDirBtn = document.getElementById('gallerySortDirBtn');
         if (sortDirBtn) {
           sortDirBtn.addEventListener('click', () => {
             state.gallerySortDir = state.gallerySortDir === 'asc' ? 'desc' : 'asc';
+            if (state.gallerySortDir === 'asc') state.galleryManualSort = false;
             onUpdate();
           });
         }
@@ -1323,6 +1325,7 @@
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               ${buildGalleryFilterControlsHtml(false)}
               ${!isInvFolder && !isRecipesFolder(folderId) ? '<button id="openInventoryPickerBtn" class="btn btn-oak btn-sm" type="button" title="Elemente aus dem Inventar hier einbinden">📦 Aus Inventar</button><button id="openRecipesPickerBtn" class="btn btn-sm" type="button" title="Rezepte hier verknüpfen">🍳 Aus Rezepten</button>' : ''}
+              <button id="toggleManualSortBtn" class="btn btn-sm ${state.galleryManualSort ? 'btn-primary' : ''}" type="button" title="Karten per Drag &amp; Drop oder Pfeilen manuell sortieren">↕️ Sortieren</button>
               <button id="toggleBulkSelectBtn" class="btn btn-sm ${state.gallerySelectMode ? 'btn-primary' : ''}" type="button" title="Mehrere Karten auswählen">☑️ Auswählen</button>
             </div>
 
@@ -1358,11 +1361,26 @@
             </button>
           </div>
 
-          <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''} ${getGalleryCardVisibilityClasses()}">
+          <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''} ${state.galleryManualSort ? 'manual-sort-mode' : ''} ${getGalleryCardVisibilityClasses()}">
             ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
             ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
           </div>
         `;
+
+        document.getElementById('toggleManualSortBtn').addEventListener('click', async () => {
+          if (!state.galleryManualSort) {
+            if (state.searchQuery.trim() || countActiveGalleryFilters(false) > 0) {
+              await uiAlert('Bitte setze zuerst Suche und aktive Filter zurück, um die Karten vollständig manuell zu sortieren.');
+              return;
+            }
+            state.galleryManualSort = true;
+            state.gallerySort = 'default';
+            state.gallerySortDir = 'desc';
+          } else {
+            state.galleryManualSort = false;
+          }
+          renderGalleryView(container, statsEl, folderId);
+        });
 
         document.getElementById('toggleBulkSelectBtn').addEventListener('click', () => {
           state.gallerySelectMode = !state.gallerySelectMode;
@@ -1475,6 +1493,10 @@
               <span class="item-type-badge">${badge}</span>
               ${item.isRef ? (isRecipesFolder(item.targetFolderId) ? '<span class="item-ref-badge" title="Verknüpftes Rezept">🍳 Rezept</span>' : '<span class="item-ref-badge" title="Verknüpftes Element aus dem Inventar">🔗 Inventar</span>') : ''}
               <span class="price-badge status-${shopStatus}">${badgeText}</span>
+              <div class="item-sort-controls">
+                <button type="button" data-sort-move="-1" data-sort-id="${item.id}" title="Nach vorne verschieben">◀</button>
+                <button type="button" data-sort-move="1" data-sort-id="${item.id}" title="Nach hinten verschieben">▶</button>
+              </div>
             </div>
             <div class="item-body">
               <div style="min-width:0; flex:1;">
@@ -1557,6 +1579,73 @@
       function bindGalleryItemEvents(container, folderId) {
         // Drive-Bilder CORS-frei über alt=media -> Blob -> ObjectURL nachladen (Lazy-Loading für lange Listen)
         hydrateDriveImages(container, { lazy: true });
+
+        if (folderId && state.galleryManualSort) {
+          const moveGalleryItem = (itemId, targetId, stepDir = 0) => {
+            const fc = state.folderContents[folderId];
+            if (!fc || !Array.isArray(fc.board.items)) return;
+            const arr = fc.board.items;
+            const fromIdx = arr.findIndex((it) => it.id === itemId);
+            if (fromIdx === -1) return;
+            let toIdx = fromIdx;
+            if (stepDir !== 0) {
+              toIdx = Math.max(0, Math.min(arr.length - 1, fromIdx + stepDir));
+            } else if (targetId && targetId !== itemId) {
+              toIdx = arr.findIndex((it) => it.id === targetId);
+              if (toIdx === -1) return;
+            }
+            if (toIdx === fromIdx) return;
+            const [moved] = arr.splice(fromIdx, 1);
+            arr.splice(toIdx, 0, moved);
+            scheduleBoardSave(folderId);
+            renderMainView();
+          };
+
+          container.querySelectorAll('[data-sort-move]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              const id = btn.getAttribute('data-sort-id');
+              const dir = Number(btn.getAttribute('data-sort-move')) || 0;
+              moveGalleryItem(id, null, dir);
+            });
+          });
+
+          let draggingItemId = null;
+          container.querySelectorAll('.item-card[data-item-id]').forEach((card) => {
+            const id = card.getAttribute('data-item-id');
+            card.setAttribute('draggable', 'true');
+            card.addEventListener('dragstart', (e) => {
+              draggingItemId = id;
+              card.classList.add('sort-dragging');
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', id);
+              }
+            });
+            card.addEventListener('dragover', (e) => {
+              if (!draggingItemId || draggingItemId === id) return;
+              e.preventDefault();
+              card.classList.add('sort-drop-before');
+            });
+            card.addEventListener('dragleave', () => {
+              card.classList.remove('sort-drop-before');
+            });
+            card.addEventListener('drop', (e) => {
+              e.preventDefault();
+              card.classList.remove('sort-drop-before');
+              if (draggingItemId && draggingItemId !== id) {
+                moveGalleryItem(draggingItemId, id, 0);
+              }
+            });
+            card.addEventListener('dragend', () => {
+              draggingItemId = null;
+              container.querySelectorAll('.sort-dragging, .sort-drop-before').forEach((el) => {
+                el.classList.remove('sort-dragging', 'sort-drop-before');
+              });
+            });
+          });
+        }
 
         container.querySelectorAll('[data-rename-doc]').forEach((btn) => {
           btn.addEventListener('click', () => {
