@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.12';
+      const APP_VERSION = 'v1.1.13';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -18,8 +18,34 @@
         lastView: 'mb_last_view',
         lastQuickView: 'mb_last_quick_view',
         expandedFolders: 'mb_expanded_folders',
-        sidebarScroll: 'mb_sidebar_scroll'
+        sidebarScroll: 'mb_sidebar_scroll',
+        cardFields: 'mb_card_fields'
       };
+
+      const DEFAULT_CARD_FIELDS = {
+        title: true,
+        note: true,
+        tags: true,
+        location: true,
+        status: true,
+        badges: true,
+        actions: true
+      };
+
+      function loadCardFields() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(LS_KEYS.cardFields) || '{}');
+          return { ...DEFAULT_CARD_FIELDS, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+        } catch (e) {
+          return { ...DEFAULT_CARD_FIELDS };
+        }
+      }
+
+      function saveCardFields() {
+        try {
+          localStorage.setItem(LS_KEYS.cardFields, JSON.stringify(state.cardFields));
+        } catch (e) {}
+      }
 
       function loadExpandedFolders() {
         try {
@@ -101,6 +127,7 @@
           onlyWithoutTags: false,
           onlyWithoutLocation: false
         },
+        cardFields: loadCardFields(),
         editingItemTags: new Set(),
         editingItemLocation: '',
         gallerySort: 'newest',

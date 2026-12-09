@@ -887,8 +887,35 @@
         }
       }
 
+      function getGalleryCardVisibilityClasses() {
+        const cf = state.cardFields || {};
+        const cls = [];
+        if (cf.title === false) cls.push('hide-card-title');
+        if (cf.note === false) cls.push('hide-card-note');
+        if (cf.tags === false) cls.push('hide-card-tags');
+        if (cf.location === false) cls.push('hide-card-location');
+        if (cf.status === false) cls.push('hide-card-status');
+        if (cf.badges === false) cls.push('hide-card-badges');
+        if (cf.actions === false) cls.push('hide-card-actions');
+        if (cf.title === false && cf.note === false && cf.tags === false && cf.location === false && cf.actions === false && state.galleryMode !== 'list') {
+          cls.push('hide-card-body');
+        }
+        return cls.join(' ');
+      }
+
       function buildGalleryFilterControlsHtml(includeScopeSelect = false) {
         const activeCount = countActiveGalleryFilters(includeScopeSelect);
+        const cf = state.cardFields || {};
+        const hiddenCount = ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].filter((k) => cf[k] === false).length;
+        const fieldDefs = [
+          { key: 'title', label: 'Titel' },
+          { key: 'note', label: 'Beschreibung' },
+          { key: 'tags', label: 'Tags' },
+          { key: 'location', label: 'Lagerort' },
+          { key: 'status', label: 'Status & Preis' },
+          { key: 'badges', label: 'Typ-Badges' },
+          { key: 'actions', label: 'Quelle & Aktionen' }
+        ];
         return `
           <div class="pill-group">
             <button class="pill-btn ${state.galleryMode === 'grid' ? 'active' : ''}" data-gmode="grid" type="button">Kacheln</button>
@@ -897,6 +924,26 @@
           <button id="openGalleryFilterBtn" class="btn btn-sm ${activeCount > 0 ? 'btn-oak' : ''}" type="button" title="Filter öffnen">
             🔍 Filter${activeCount > 0 ? ` (${activeCount})` : ''}
           </button>
+          <div class="canvas-options-wrap">
+            <button id="galleryCardFieldsBtn" class="btn btn-sm ${hiddenCount > 0 ? 'btn-oak' : ''}" type="button" title="Karten-Elemente ein-/ausblenden">
+              👁️ Karten${hiddenCount > 0 ? ` (${7 - hiddenCount}/7)` : ''} ▾
+            </button>
+            <div id="galleryCardFieldsPopover" class="canvas-options-popover hidden" style="min-width:210px; padding:10px; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:5px; margin-bottom:2px;">
+                <strong style="font-size:0.78rem;">Karten-Elemente</strong>
+                <div style="display:flex; gap:4px;">
+                  <button id="cardFieldsShowAllBtn" class="btn btn-sm" type="button" style="padding:2px 6px; font-size:0.7rem;">Alle</button>
+                  <button id="cardFieldsOnlyImgBtn" class="btn btn-sm" type="button" style="padding:2px 6px; font-size:0.7rem;">Nur Bild</button>
+                </div>
+              </div>
+              ${fieldDefs.map((fd) => `
+                <label class="tag-filter-option" style="padding:3px 2px;">
+                  <input type="checkbox" data-card-field="${fd.key}" ${cf[fd.key] !== false ? 'checked' : ''} />
+                  <span>${fd.label}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
           <select id="gallerySortSelect" class="form-control" style="width:auto; padding:5px 10px; font-size:0.8rem; border-radius:var(--radius-pill);" aria-label="Sortierung">
             <option value="newest" ${state.gallerySort === 'newest' ? 'selected' : ''}>Sortierung: Standard</option>
             <option value="title_asc" ${state.gallerySort === 'title_asc' ? 'selected' : ''}>Titel (A–Z)</option>
@@ -1043,6 +1090,61 @@
           openFilterBtn.addEventListener('click', () => openGalleryFilterModal(includeScopeSelect, onUpdate));
         }
 
+        const cardFieldsBtn = document.getElementById('galleryCardFieldsBtn');
+        const cardFieldsPop = document.getElementById('galleryCardFieldsPopover');
+        const applyCardFieldsToDom = () => {
+          const grid = container.querySelector('.gallery-grid');
+          if (grid) {
+            const cls = [
+              'gallery-grid',
+              state.galleryMode === 'list' ? 'list-mode' : '',
+              state.gallerySelectMode ? 'select-mode' : '',
+              getGalleryCardVisibilityClasses()
+            ].filter(Boolean).join(' ');
+            grid.className = cls;
+          }
+          const cf = state.cardFields || {};
+          const hiddenCount = ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].filter((k) => cf[k] === false).length;
+          if (cardFieldsBtn) {
+            cardFieldsBtn.classList.toggle('btn-oak', hiddenCount > 0);
+            cardFieldsBtn.textContent = `👁️ Karten${hiddenCount > 0 ? ` (${7 - hiddenCount}/7)` : ''} ▾`;
+          }
+          container.querySelectorAll('[data-card-field]').forEach((cb) => {
+            cb.checked = cf[cb.getAttribute('data-card-field')] !== false;
+          });
+        };
+        if (cardFieldsBtn && cardFieldsPop) {
+          cardFieldsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.closeAllAppPopovers) window.closeAllAppPopovers('galleryCardFieldsPopover');
+            cardFieldsPop.classList.toggle('hidden');
+          });
+          cardFieldsPop.addEventListener('click', (e) => e.stopPropagation());
+          cardFieldsPop.querySelectorAll('[data-card-field]').forEach((cb) => {
+            cb.addEventListener('change', () => {
+              state.cardFields[cb.getAttribute('data-card-field')] = cb.checked;
+              if (typeof saveCardFields === 'function') saveCardFields();
+              applyCardFieldsToDom();
+            });
+          });
+          const showAllBtn = document.getElementById('cardFieldsShowAllBtn');
+          if (showAllBtn) {
+            showAllBtn.addEventListener('click', () => {
+              ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].forEach((k) => { state.cardFields[k] = true; });
+              if (typeof saveCardFields === 'function') saveCardFields();
+              applyCardFieldsToDom();
+            });
+          }
+          const onlyImgBtn = document.getElementById('cardFieldsOnlyImgBtn');
+          if (onlyImgBtn) {
+            onlyImgBtn.addEventListener('click', () => {
+              ['title', 'note', 'tags', 'location', 'status', 'badges', 'actions'].forEach((k) => { state.cardFields[k] = false; });
+              if (typeof saveCardFields === 'function') saveCardFields();
+              applyCardFieldsToDom();
+            });
+          }
+        }
+
         container.querySelectorAll('[data-remove-gf]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const key = btn.getAttribute('data-remove-gf');
@@ -1111,7 +1213,7 @@
           </div>
           ${sortedEntries.length === 0
             ? '<div class="phase-placeholder">Keine passenden Elemente gefunden. Passe die Suche oder Filter an.</div>'
-            : `<div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`
+            : `<div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${getGalleryCardVisibilityClasses()}">${sortedEntries.map((it) => renderItemCardHtml(it, it._folderLabel)).join('')}</div>`
           }
         `;
         bindGalleryFilterControls(container, () => renderAllItemsGallery(container, statsEl), true);
@@ -1231,7 +1333,7 @@
             </button>
           </div>
 
-          <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''}">
+          <div class="gallery-grid ${state.galleryMode === 'list' ? 'list-mode' : ''} ${state.gallerySelectMode ? 'select-mode' : ''} ${getGalleryCardVisibilityClasses()}">
             ${items.map((item) => renderItemCardHtml(item, '', linkedMap ? (linkedMap.get(item.id) || []) : [])).join('')}
             ${docs.map((df) => renderDriveDocCardHtml(df, folderId)).join('')}
           </div>
@@ -3469,7 +3571,7 @@
           if (exceptId !== 'tagFilterPopover') state.tagDropdownOpen = false;
           if (exceptId !== 'locationFilterPopover') state.locationDropdownOpen = false;
           if (exceptId !== 'todoHiddenPopover') state._todoHiddenPopoverOpen = false;
-          ['todoHiddenPopover', 'topbarMorePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'selCropPopover'].forEach((pid) => {
+          ['todoHiddenPopover', 'topbarMorePopover', 'canvasAddMenuPopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'galleryCardFieldsPopover', 'selCropPopover'].forEach((pid) => {
             if (pid === exceptId) return;
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');

@@ -780,6 +780,18 @@
       gap: 10px;
     }
 
+    .gallery-grid.hide-card-title .item-title,
+    .gallery-grid.hide-card-note .item-note,
+    .gallery-grid.hide-card-tags .item-tags,
+    .gallery-grid.hide-card-location .item-loc-pill,
+    .gallery-grid.hide-card-status .price-badge,
+    .gallery-grid.hide-card-badges .item-type-badge,
+    .gallery-grid.hide-card-badges .item-ref-badge,
+    .gallery-grid.hide-card-actions .item-meta,
+    .gallery-grid.hide-card-body .item-body {
+      display: none;
+    }
+
     .item-card {
       background-color: var(--card-bg);
       border: 1px solid var(--border-color);
