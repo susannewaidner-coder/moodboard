@@ -2535,13 +2535,46 @@
         const linkWrap = document.getElementById('lightboxLinkWrap');
         const url = item.sourceUrl || item.url;
         linkWrap.innerHTML = url ? `Quelle: <a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>` : '';
+
+        const mediaWrap = document.getElementById('lightboxMediaWrap');
         const img = document.getElementById('lightboxImg');
-        if (item.localDataUrl) {
-          img.src = item.localDataUrl;
-        } else if (item.driveFileId && state.mode === 'drive') {
-          img.src = await DriveAdapter.fetchBlobUrl(item.driveFileId);
+        const swPrev = document.getElementById('lightboxSwatchPreview');
+
+        if (item.type === 'swatch') {
+          const hex = (item.swatchColor || '#C59B6D').toUpperCase();
+          if (mediaWrap) mediaWrap.style.display = '';
+          img.style.display = 'none';
+          img.removeAttribute('src');
+          if (swPrev) {
+            swPrev.classList.remove('hidden');
+            swPrev.style.display = 'flex';
+            swPrev.style.backgroundColor = hex;
+            swPrev.innerHTML = `<span class="swatch-hex-chip">${escapeHtml(hex)}</span>`;
+          }
+        } else if (item.type === 'note') {
+          if (mediaWrap) mediaWrap.style.display = 'none';
+          img.style.display = 'none';
+          img.removeAttribute('src');
+          if (swPrev) { swPrev.classList.add('hidden'); swPrev.style.display = 'none'; }
         } else {
-          img.src = item.previewImageUrl || '';
+          if (swPrev) { swPrev.classList.add('hidden'); swPrev.style.display = 'none'; }
+          let src = '';
+          if (item.localDataUrl) {
+            src = item.localDataUrl;
+          } else if (item.driveFileId && state.mode === 'drive') {
+            src = await DriveAdapter.fetchBlobUrl(item.driveFileId);
+          } else {
+            src = item.previewImageUrl || '';
+          }
+          if (src) {
+            if (mediaWrap) mediaWrap.style.display = '';
+            img.style.display = '';
+            img.src = src;
+          } else {
+            if (mediaWrap) mediaWrap.style.display = 'none';
+            img.style.display = 'none';
+            img.removeAttribute('src');
+          }
         }
         openModal('lightboxModal');
       }

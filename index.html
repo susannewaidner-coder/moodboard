@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.23" />
 </head>
 <body>
   <div class="app-shell">
@@ -356,10 +356,11 @@
         <h2 id="lightboxTitle" class="modal-title">Bildvorschau</h2>
         <button class="btn-icon" data-close-modal="lightboxModal" type="button">✕</button>
       </div>
-      <div style="text-align:center; background:var(--card-subtle); border-radius:var(--radius-md); padding:10px; margin-bottom:12px;">
+      <div id="lightboxMediaWrap" style="text-align:center; background:var(--card-subtle); border-radius:var(--radius-md); padding:10px; margin-bottom:12px;">
         <img id="lightboxImg" alt="" style="max-width:100%; max-height:62vh; border-radius:var(--radius-sm); object-fit:contain;" />
+        <div id="lightboxSwatchPreview" class="hidden" style="height:150px; border-radius:var(--radius-sm); display:flex; align-items:flex-end; justify-content:flex-start; padding:12px;"></div>
       </div>
-      <p id="lightboxNote" style="font-size:0.9rem; color:var(--text-secondary); margin:0 0 8px;"></p>
+      <p id="lightboxNote" style="font-size:0.9rem; color:var(--text-secondary); margin:0 0 8px; white-space:pre-line;"></p>
       <div id="lightboxLinkWrap" style="font-size:0.85rem;"></div>
     </div>
   </div>
@@ -1042,9 +1043,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.22"></script>
-  <script defer src="js/views.js?v=1.1.22"></script>
-  <script defer src="js/canvas-home.js?v=1.1.22"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.22"></script>
+  <script defer src="js/core.js?v=1.1.23"></script>
+  <script defer src="js/views.js?v=1.1.23"></script>
+  <script defer src="js/canvas-home.js?v=1.1.23"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.23"></script>
 </body>
 </html>
