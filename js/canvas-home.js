@@ -269,11 +269,37 @@
         // Initiale Positionen vergeben, falls noch keine Canvas-Koordinaten existieren
         let changed = false;
         let newlyPlaced = 0;
-        visualItems.forEach((item, idx) => {
+        let maxZ = Math.max(0,
+          ...visualItems.filter((it) => it.canvas).map((it) => it.canvas.z || 1),
+          ...canvasElements.map((el) => el.z || 1)
+        );
+        const occupiedBoxes = visualItems
+          .filter((it) => it.canvas)
+          .map((it) => it.canvas);
+        const overlapsExisting = (x, y, w, h) => occupiedBoxes.some((b) =>
+          x < (b.x || 0) + (b.w || 220) - 10 &&
+          x + w > (b.x || 0) + 10 &&
+          y < (b.y || 0) + (b.h || 210) - 10 &&
+          y + h > (b.y || 0) + 10
+        );
+        let slotIdx = 0;
+        visualItems.forEach((item) => {
           if (!item.canvas) {
-            const col = idx % 4;
-            const row = Math.floor(idx / 4);
-            item.canvas = { x: 40 + col * 250, y: 40 + row * 240, w: 220, h: 210, z: idx + 1, _needsAutoAspect: true };
+            const w = 220;
+            const h = item.type === 'swatch' ? 140 : 210;
+            let px = 40;
+            let py = 40;
+            while (slotIdx < 200) {
+              const col = slotIdx % 4;
+              const row = Math.floor(slotIdx / 4);
+              px = 40 + col * 250;
+              py = 40 + row * 240;
+              slotIdx++;
+              if (!overlapsExisting(px, py, w, h)) break;
+            }
+            maxZ += 1;
+            item.canvas = { x: px, y: py, w, h, z: maxZ, _needsAutoAspect: item.type === 'image' || item.type === 'bookmark' };
+            occupiedBoxes.push(item.canvas);
             changed = true;
             newlyPlaced++;
           }
