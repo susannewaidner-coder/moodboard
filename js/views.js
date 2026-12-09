@@ -2851,10 +2851,6 @@
       if (topPaletteBtn) topPaletteBtn.addEventListener('click', () => { window._canvasActions?.addPalette(); });
       const topLineBtn = document.getElementById('topbarAddLineBtn');
       if (topLineBtn) topLineBtn.addEventListener('click', () => { window._canvasActions?.addLine(); });
-      const topShowHiddenBtn = document.getElementById('topbarShowAllHiddenBtn');
-      if (topShowHiddenBtn) topShowHiddenBtn.addEventListener('click', () => { window._canvasActions?.showAllHidden(); });
-      const topSelectAllBtn = document.getElementById('topbarSelectAllBtn');
-      if (topSelectAllBtn) topSelectAllBtn.addEventListener('click', () => { window._canvasActions?.selectAll(); });
       const swColorInp = document.getElementById('itemSwatchColorInput');
       const swColorHex = document.getElementById('itemSwatchColorHex');
       if (swColorInp && swColorHex) {
@@ -4050,7 +4046,7 @@
           if (exceptId !== 'tagFilterPopover') state.tagDropdownOpen = false;
           if (exceptId !== 'locationFilterPopover') state.locationDropdownOpen = false;
           if (exceptId !== 'todoHiddenPopover') state._todoHiddenPopoverOpen = false;
-          ['todoHiddenPopover', 'topbarMorePopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'galleryCardFieldsPopover', 'selCropPopover'].forEach((pid) => {
+          ['todoHiddenPopover', 'topbarMorePopover', 'topbarAiPopover', 'canvasOptionsPopover', 'canvasViewMenuPopover', 'galleryCardFieldsPopover', 'selCropPopover'].forEach((pid) => {
             if (pid === exceptId) return;
             const p = document.getElementById(pid);
             if (p) p.classList.add('hidden');
@@ -4079,6 +4075,19 @@
           topMorePop.addEventListener('click', (e) => {
             e.stopPropagation();
             if (e.target.closest('.tree-menu-item')) topMorePop.classList.add('hidden');
+          });
+        }
+        const topAiBtn = document.getElementById('topbarAiMenuBtn');
+        const topAiPop = document.getElementById('topbarAiPopover');
+        if (topAiBtn && topAiPop) {
+          topAiBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.closeAllAppPopovers('topbarAiPopover');
+            topAiPop.classList.toggle('hidden');
+          });
+          topAiPop.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (e.target.closest('.tree-menu-item')) topAiPop.classList.add('hidden');
           });
         }
       }

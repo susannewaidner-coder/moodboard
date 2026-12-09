@@ -522,6 +522,13 @@
                     <button id="canvasFullscreenBtn" class="tree-menu-item" type="button" title="Moodboard auf ganzes Browserfenster vergrößern">
                       <span>${state.canvasFullscreen ? '✕' : '⛶'}</span> <span style="flex:1;">${state.canvasFullscreen ? 'Vollbild beenden' : 'Vollbild'}</span>
                     </button>
+                    <div class="menu-popover-divider"></div>
+                    <button id="canvasShowAllHiddenBtn" class="tree-menu-item" type="button" ${hiddenItems.length === 0 ? 'disabled style="opacity:0.45;"' : ''}>
+                      <span>👁️</span> <span style="flex:1;">Alle Projekt-Elemente (${hiddenItems.length})</span>
+                    </button>
+                    <button id="canvasSelectAllBtn" class="tree-menu-item" type="button" title="Alle Elemente auf dem Board auswählen (Strg+A)">
+                      <span>☑️</span> <span style="flex:1;">Alle auswählen</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1231,19 +1238,20 @@
           scheduleBoardSave(folderId);
           renderCanvasView(container, statsEl, folderId);
         }
+        const showAllHiddenBtn = document.getElementById('canvasShowAllHiddenBtn');
+        if (showAllHiddenBtn) showAllHiddenBtn.addEventListener('click', restoreAllHiddenToCanvas);
+        const selectAllBtn = document.getElementById('canvasSelectAllBtn');
+        if (selectAllBtn) selectAllBtn.addEventListener('click', () => {
+          state.selectedCanvasIds = new Set(getAllBoxEntries().map((e) => e.obj.id));
+          if (window.closeAllAppPopovers) window.closeAllAppPopovers();
+          updateCanvasSelectionUI();
+        });
         const emptyRestoreBtn = document.getElementById('emptyCanvasRestoreAllBtn');
         if (emptyRestoreBtn) emptyRestoreBtn.addEventListener('click', restoreAllHiddenToCanvas);
         const emptyInvBtn = document.getElementById('emptyCanvasInvBtn');
         if (emptyInvBtn) emptyInvBtn.addEventListener('click', () => openInventoryPickerModal(folderId));
         const emptyImgBtn = document.getElementById('emptyCanvasImgBtn');
         if (emptyImgBtn) emptyImgBtn.addEventListener('click', () => document.getElementById('fileUploadInput').click());
-
-        const topShowAllBtn = document.getElementById('topbarShowAllHiddenBtn');
-        if (topShowAllBtn) {
-          topShowAllBtn.textContent = `👁️ Alle Projekt-Elemente (${hiddenItems.length})`;
-          topShowAllBtn.disabled = hiddenItems.length === 0;
-          topShowAllBtn.style.opacity = hiddenItems.length === 0 ? '0.45' : '';
-        }
 
         if (!window._canvasUndoKeyBound) {
           window._canvasUndoKeyBound = true;
@@ -1419,11 +1427,6 @@
             state.selectedCanvasIds = new Set([newEl.id]);
             scheduleBoardSave(folderId);
             renderCanvasView(container, statsEl, folderId);
-          },
-          showAllHidden: restoreAllHiddenToCanvas,
-          selectAll: () => {
-            state.selectedCanvasIds = new Set(getAllBoxEntries().map((e) => e.obj.id));
-            updateCanvasSelectionUI();
           }
         };
 

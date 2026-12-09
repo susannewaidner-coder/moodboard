@@ -1429,6 +1429,17 @@
       display: none;
     }
 
+    .canvas-options-popover.menu-popover {
+      gap: 1px;
+      padding: 5px;
+    }
+
+    .menu-popover-divider {
+      height: 1px;
+      background-color: var(--border-color);
+      margin: 3px 4px;
+    }
+
     .canvas-palette-bar {
       display: flex;
       align-items: center;
