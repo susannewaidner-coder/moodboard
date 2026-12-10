@@ -744,6 +744,7 @@
         }
 
         function updatePaletteBar() {
+          if (!paletteBar) return;
           const imgs = [];
           const selectedEls = stage.querySelectorAll('.canvas-item.selected img');
           if (selectedEls.length > 0) selectedEls.forEach((im) => imgs.push(im));
