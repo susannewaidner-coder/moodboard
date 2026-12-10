@@ -525,10 +525,14 @@
                 <div id="canvasViewMenuPopover" class="canvas-options-popover hidden" style="min-width:215px; padding:10px; right:0; left:auto;">
                   <div>
                     <div style="font-size:0.74rem; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Zoom</div>
-                    <div class="pill-group" style="padding:2px; width:100%; justify-content:space-between;">
+                    <div class="pill-group" style="padding:2px; width:100%; justify-content:space-between; margin-bottom:5px;">
                       <button id="canvasZoomOutBtn" class="pill-btn" type="button" title="Verkleinern" style="flex:1;">－</button>
                       <button id="canvasResetViewBtn" class="pill-btn" type="button" title="Zoom auf 100 % zurücksetzen und nach oben links scrollen" style="font-size:0.76rem; padding:0 8px; flex:1;">${Math.round(state.canvasZoom * 100)} %</button>
                       <button id="canvasZoomInBtn" class="pill-btn" type="button" title="Vergrößern" style="flex:1;">＋</button>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                      <button id="canvasFitPageBtn" class="btn btn-sm" type="button" style="flex:1; font-size:0.74rem;" title="Gesamtes Board in den sichtbaren Bereich einpassen">Ganze Seite</button>
+                      <button id="canvasFitWidthBtn" class="btn btn-sm" type="button" style="flex:1; font-size:0.74rem;" title="Board-Breite an die Fensterbreite anpassen">Volle Breite</button>
                     </div>
                   </div>
                   <div>
@@ -872,27 +876,66 @@
           state.canvasFullscreen = !state.canvasFullscreen;
           renderCanvasView(container, statsEl, folderId);
         });
-        document.getElementById('canvasZoomInBtn').addEventListener('click', () => {
-          state.canvasZoom = Math.min(2.5, +(state.canvasZoom + 0.15).toFixed(2));
+        function applyCanvasZoom(nextZoom, scrollPos = null) {
+          state.canvasZoom = Math.max(0.2, Math.min(2.5, +Number(nextZoom).toFixed(2)));
           stage.style.transform = `scale(${state.canvasZoom})`;
           stage.style.width = `${Math.round(maxRight * state.canvasZoom)}px`;
           stage.style.height = `${Math.round(maxBottom * state.canvasZoom)}px`;
-          document.getElementById('canvasResetViewBtn').textContent = `${Math.round(state.canvasZoom * 100)} %`;
+          const resetBtn = document.getElementById('canvasResetViewBtn');
+          if (resetBtn) resetBtn.textContent = `${Math.round(state.canvasZoom * 100)} %`;
+          if (scrollPos) {
+            viewport.scrollTo({ left: scrollPos.left, top: scrollPos.top, behavior: 'smooth' });
+          }
+        }
+        function getCanvasFitBounds() {
+          if (hasFixedBoard) {
+            return { minX: 0, minY: 0, width: boardW, height: boardH };
+          }
+          if (allBoxes.length === 0) {
+            return { minX: 0, minY: 0, width: 1100, height: 700 };
+          }
+          let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+          allBoxes.forEach((b) => {
+            const x = Number(b.x) || 0;
+            const y = Number(b.y) || 0;
+            const w = Number(b.w) || 220;
+            const h = Number(b.h) || 210;
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x + w > maxX) maxX = x + w;
+            if (y + h > maxY) maxY = y + h;
+          });
+          const pad = 24;
+          const left = Math.max(0, minX - pad);
+          const top = Math.max(0, minY - pad);
+          return {
+            minX: left,
+            minY: top,
+            width: Math.max(300, (maxX + pad) - left),
+            height: Math.max(250, (maxY + pad) - top)
+          };
+        }
+        document.getElementById('canvasZoomInBtn').addEventListener('click', () => {
+          applyCanvasZoom(state.canvasZoom + 0.15);
         });
         document.getElementById('canvasZoomOutBtn').addEventListener('click', () => {
-          state.canvasZoom = Math.max(0.35, +(state.canvasZoom - 0.15).toFixed(2));
-          stage.style.transform = `scale(${state.canvasZoom})`;
-          stage.style.width = `${Math.round(maxRight * state.canvasZoom)}px`;
-          stage.style.height = `${Math.round(maxBottom * state.canvasZoom)}px`;
-          document.getElementById('canvasResetViewBtn').textContent = `${Math.round(state.canvasZoom * 100)} %`;
+          applyCanvasZoom(state.canvasZoom - 0.15);
         });
         document.getElementById('canvasResetViewBtn').addEventListener('click', () => {
-          state.canvasZoom = 1;
-          stage.style.transform = 'scale(1)';
-          stage.style.width = `${maxRight}px`;
-          stage.style.height = `${maxBottom}px`;
-          viewport.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
-          document.getElementById('canvasResetViewBtn').textContent = '100 %';
+          applyCanvasZoom(1, { left: 0, top: 0 });
+        });
+        document.getElementById('canvasFitPageBtn').addEventListener('click', () => {
+          const b = getCanvasFitBounds();
+          const availW = Math.max(200, viewport.clientWidth - 28);
+          const availH = Math.max(200, viewport.clientHeight - 28);
+          const z = Math.min(availW / b.width, availH / b.height);
+          applyCanvasZoom(z, { left: Math.round(b.minX * z), top: Math.round(b.minY * z) });
+        });
+        document.getElementById('canvasFitWidthBtn').addEventListener('click', () => {
+          const b = getCanvasFitBounds();
+          const availW = Math.max(200, viewport.clientWidth - 28);
+          const z = availW / b.width;
+          applyCanvasZoom(z, { left: Math.round(b.minX * z), top: Math.round(b.minY * z) });
         });
         document.getElementById('canvasAutoLayoutBtn').addEventListener('click', () => {
           pushCanvasUndo(folderId);
