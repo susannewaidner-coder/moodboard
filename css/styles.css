@@ -2460,6 +2460,50 @@
         gap: 4px;
       }
 
+      body:has(.canvas-view-wrap) .canvas-selection-bar {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        top: auto !important;
+        z-index: 65;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        padding: 8px 10px;
+        max-height: 58dvh;
+        overflow-y: auto;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .mobile-sel-compact-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        width: 100%;
+      }
+
+      .mobile-sel-sheet-body {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-color);
+      }
+
+      .mobile-sel-sheet-body.hidden {
+        display: none;
+      }
+
+      .mobile-sel-sheet-body .sel-group {
+        border-right: none;
+        padding-right: 0;
+        width: 100%;
+      }
+
       #newTodoText {
         min-width: 0 !important;
         flex-basis: 100% !important;

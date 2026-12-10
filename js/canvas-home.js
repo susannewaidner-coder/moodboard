@@ -349,11 +349,7 @@
         }
         function buildSelectionBarHtml(selList) {
           const first = selList[0] || null;
-          return `
-            <span class="sel-group">
-              <button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selList.length})</button>
-            </span>
-            ${selList.length > 0 ? `
+          const innerControls = selList.length > 0 ? `
               ${first && (first.kind === 'item' || first.obj.type === 'placeholder') ? (() => {
                 const fc = first.box;
                 const isPh = first.obj.type === 'placeholder';
@@ -424,13 +420,38 @@
                 </span>
               ` : ''}
               <span class="sel-group">
-                <button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button>
-                <button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>
-                ${first && first.kind === 'item' ? '<button class="btn btn-sm" id="selResetBtn" type="button" title="Form, Rand, Schatten, Ausschnitt &amp; Format zurücksetzen">↺</button>' : ''}
+                ${!isMobileViewport ? '<button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button><button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>' : ''}
+                ${first && first.kind === 'item' ? '<button class="btn btn-sm" id="selResetBtn" type="button" title="Form, Rand, Schatten, Ausschnitt &amp; Format zurücksetzen">↺ Zurücksetzen</button>' : ''}
                 ${!isInventoryFolder(folderId) && !isRecipesFolder(folderId) && selList.some((s) => s.kind === 'item' && s.obj.type !== 'ref') ? '<button class="btn btn-oak btn-sm" id="selMoveToInvBtn" type="button" title="Ausgewählte Bilder ins Inventar verschieben &amp; verknüpfen">📦 Ins Inventar</button><button class="btn btn-sm" id="selMoveToRecBtn" type="button" title="Ausgewählte Bilder in Rezepte verschieben &amp; verknüpfen">🍳 In Rezepte</button>' : ''}
-                <button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>
+                ${!isMobileViewport ? '<button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>' : ''}
               </span>
-            ` : `<span style="color:var(--text-muted);">Klicke auf ein Element auf dem Board, um Form, Rand, Ausschnitt oder Ebene anzupassen…</span>`}
+            ` : `<span style="color:var(--text-muted);">Klicke auf ein Element auf dem Board, um Form, Rand, Ausschnitt oder Ebene anzupassen…</span>`;
+
+          if (isMobileViewport && selList.length > 0) {
+            const sheetOpen = !!state.canvasMobileSheetOpen;
+            return `
+              <div class="mobile-sel-compact-row">
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selList.length})</button>
+                  <button class="btn btn-sm ${sheetOpen ? 'btn-oak' : ''}" id="selMobileSheetToggleBtn" type="button">${sheetOpen ? '✕ Schließen' : '🎨 Anpassen'}</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:4px;">
+                  <button class="btn btn-sm" id="canvasLayerUpBtn" type="button" title="Eine Ebene nach vorne">⬆️</button>
+                  <button class="btn btn-sm" id="canvasLayerDownBtn" type="button" title="Eine Ebene nach hinten">⬇️</button>
+                  <button class="btn btn-sm" id="selRemoveCanvasBtn" type="button" style="color:var(--danger);" title="Vom Moodboard entfernen">🗑</button>
+                </div>
+              </div>
+              <div id="selMobileSheetBody" class="mobile-sel-sheet-body ${sheetOpen ? '' : 'hidden'}">
+                ${innerControls}
+              </div>
+            `;
+          }
+
+          return `
+            <span class="sel-group">
+              <button class="btn btn-sm" id="canvasDeselectAllBtn" type="button" title="Auswahl aufheben">✕ (${selList.length})</button>
+            </span>
+            ${innerControls}
           `;
         }
         function stepLayerOrder(dir) {
@@ -475,17 +496,23 @@
                 <button id="canvasMobileEditToggleBtn" class="btn btn-oak btn-sm" type="button" title="In den Bearbeitungsmodus wechseln">✏️ Bearbeiten</button>
               </div>
             ` : `
-            <div class="canvas-toolbar-group">
-              <button id="canvasUndoBtn" class="btn btn-sm" type="button" ${undoCount === 0 ? 'disabled' : ''} title="Letzte Änderung rückgängig machen (Strg+Z)">↩️</button>
-              <button id="canvasLockBtn" class="btn btn-sm ${state.canvasLocked ? 'btn-oak' : ''}" type="button" title="Verschieben sperren/entsperren">
-                ${state.canvasLocked ? '🔒' : '🔓'}
-              </button>
-            </div>
-
-            <div class="canvas-toolbar-group">
-              <div class="canvas-options-wrap">
-                <button id="canvasOptionsBtn" class="btn btn-sm" type="button">⚙️ Board ▾</button>
-                <div id="canvasOptionsPopover" class="canvas-options-popover hidden">
+            <div class="canvas-toolbar-group" style="${isMobileViewport ? 'width:100%; justify-content:space-between;' : ''}">
+              ${isMobileViewport ? '<div style="display:flex; align-items:center; gap:4px;">' : ''}
+                <button id="canvasUndoBtn" class="btn btn-sm" type="button" ${undoCount === 0 ? 'disabled' : ''} title="Letzte Änderung rückgängig machen (Strg+Z)">↩️</button>
+                <button id="canvasLockBtn" class="btn btn-sm ${state.canvasLocked ? 'btn-oak' : ''}" type="button" title="Verschieben sperren/entsperren">
+                  ${state.canvasLocked ? '🔒' : '🔓'}
+                </button>
+              ${!isMobileViewport ? '</div><div class="canvas-toolbar-group">' : ''}
+                <div class="canvas-options-wrap">
+                  <button id="canvasOptionsBtn" class="btn btn-sm" type="button">⚙️ Board ▾</button>
+                  <div id="canvasOptionsPopover" class="canvas-options-popover hidden">
+                    ${isMobileViewport ? `
+                      <div style="display:flex; gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--border-color); padding-bottom:8px;">
+                        <button id="canvasAiLayoutBtn" class="btn btn-sm" type="button" style="flex:1;">🪄 KI-Layout</button>
+                        <button id="canvasTemplatesBtn" class="btn btn-sm" type="button" style="flex:1;">📑 Templates</button>
+                        <button id="canvasExportPngBtn" class="btn btn-sm" type="button" style="flex:1;">📸 PNG</button>
+                      </div>
+                    ` : ''}
                   <div>
                     <div style="font-size:0.74rem; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Hintergrundfarbe</div>
                     <div style="display:flex; gap:5px; align-items:center; margin-bottom:6px; flex-wrap:wrap;">
@@ -530,9 +557,11 @@
                 </div>
               </div>
 
-              <button id="canvasAiLayoutBtn" class="btn btn-sm" type="button" title="KI-Layout-Vorschlag im Editorial-/Collage-Stil erstellen">🪄 KI-Layout</button>
-              <button id="canvasTemplatesBtn" class="btn btn-sm" type="button" title="Moodboard als Template speichern oder Template laden">📑 Templates</button>
-              <button id="canvasExportPngBtn" class="btn btn-sm" type="button" title="Moodboard als PNG-Bild herunterladen">📸 PNG</button>
+              ${!isMobileViewport ? `
+                <button id="canvasAiLayoutBtn" class="btn btn-sm" type="button" title="KI-Layout-Vorschlag im Editorial-/Collage-Stil erstellen">🪄 KI-Layout</button>
+                <button id="canvasTemplatesBtn" class="btn btn-sm" type="button" title="Moodboard als Template speichern oder Template laden">📑 Templates</button>
+                <button id="canvasExportPngBtn" class="btn btn-sm" type="button" title="Moodboard als PNG-Bild herunterladen">📸 PNG</button>
+              ` : ''}
 
               <div class="canvas-options-wrap">
                 <button id="canvasViewMenuBtn" class="btn btn-sm ${(collageMode || state.canvasSplitOpen || state.canvasFullscreen || snapToGrid || !showGrid) ? 'btn-oak' : ''}" type="button">👁️ Ansicht ▾</button>
@@ -577,7 +606,7 @@
                 </div>
               </div>
               ${state.canvasFullscreen ? '<button id="canvasFullscreenQuickExitBtn" class="btn btn-primary btn-sm" type="button" title="Vollbild beenden">✕</button>' : ''}
-              ${isMobileViewport ? '<button id="canvasMobileEditToggleBtn" class="btn btn-sm" type="button" title="Zur mobilen Leseansicht wechseln">👁️ Ansicht</button>' : ''}
+              ${isMobileViewport ? '</div><button id="canvasMobileEditToggleBtn" class="btn btn-oak btn-sm" type="button" title="Zur mobilen Leseansicht wechseln">✓ Fertig</button>' : ''}
             </div>
             `}
           </div>
@@ -982,9 +1011,20 @@
         const getSelTiles = () => getAllBoxEntries().filter((e) => state.selectedCanvasIds.has(e.obj.id) && (e.kind === 'item' || e.obj.type === 'placeholder'));
 
         function bindSelectionBarEvents() {
+          const sheetToggleBtn = document.getElementById('selMobileSheetToggleBtn');
+          if (sheetToggleBtn) {
+            sheetToggleBtn.addEventListener('click', () => {
+              state.canvasMobileSheetOpen = !state.canvasMobileSheetOpen;
+              const bodyEl = document.getElementById('selMobileSheetBody');
+              if (bodyEl) bodyEl.classList.toggle('hidden', !state.canvasMobileSheetOpen);
+              sheetToggleBtn.classList.toggle('btn-oak', state.canvasMobileSheetOpen);
+              sheetToggleBtn.textContent = state.canvasMobileSheetOpen ? '✕ Schließen' : '🎨 Anpassen';
+            });
+          }
           const deselectAllBtn = document.getElementById('canvasDeselectAllBtn');
           if (deselectAllBtn) deselectAllBtn.addEventListener('click', () => {
             state.selectedCanvasIds.clear();
+            state.canvasMobileSheetOpen = false;
             updateCanvasSelectionUI();
           });
 
