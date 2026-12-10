@@ -1178,6 +1178,9 @@
               e.stopPropagation();
               if (window.closeAllAppPopovers) window.closeAllAppPopovers('selCropPopover');
               selCropPop.classList.toggle('hidden');
+              if (!selCropPop.classList.contains('hidden') && window.fitPopoverToViewport) {
+                window.fitPopoverToViewport(selCropPop, false);
+              }
             });
             selCropPop.addEventListener('click', (e) => e.stopPropagation());
           }
@@ -1527,6 +1530,9 @@
           e.stopPropagation();
           if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasOptionsPopover');
           optPop.classList.toggle('hidden');
+          if (!optPop.classList.contains('hidden') && window.fitPopoverToViewport) {
+            window.fitPopoverToViewport(optPop, false);
+          }
         });
         optPop.addEventListener('click', (e) => e.stopPropagation());
 
@@ -1537,6 +1543,9 @@
             e.stopPropagation();
             if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasViewMenuPopover');
             viewMenuPop.classList.toggle('hidden');
+            if (!viewMenuPop.classList.contains('hidden') && window.fitPopoverToViewport) {
+              window.fitPopoverToViewport(viewMenuPop, true);
+            }
           });
           viewMenuPop.addEventListener('click', (e) => e.stopPropagation());
         }
