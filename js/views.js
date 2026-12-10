@@ -4048,6 +4048,7 @@
         window.fitPopoverToViewport = (pop, preferRight = false) => {
           if (!pop || pop.classList.contains('hidden')) return;
           const pad = 10;
+          const vw = document.documentElement.clientWidth || window.innerWidth;
           pop.style.left = preferRight ? 'auto' : '0';
           pop.style.right = preferRight ? '0' : 'auto';
           const rect = pop.getBoundingClientRect();
@@ -4056,12 +4057,12 @@
               pop.style.right = `${Math.round(rect.left - pad)}px`;
             }
             const r2 = pop.getBoundingClientRect();
-            if (r2.right > window.innerWidth - pad) {
-              pop.style.right = `${Math.round((parseFloat(pop.style.right) || 0) + (r2.right - (window.innerWidth - pad)))}px`;
+            if (r2.right > vw - pad) {
+              pop.style.right = `${Math.round((parseFloat(pop.style.right) || 0) + (r2.right - (vw - pad)))}px`;
             }
           } else {
-            if (rect.right > window.innerWidth - pad) {
-              pop.style.left = `${Math.round((window.innerWidth - pad) - rect.right)}px`;
+            if (rect.right > vw - pad) {
+              pop.style.left = `${Math.round((vw - pad) - rect.right)}px`;
             }
             const r2 = pop.getBoundingClientRect();
             if (r2.left < pad) {

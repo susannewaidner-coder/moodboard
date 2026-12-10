@@ -1754,6 +1754,8 @@
     .sel-group {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
+      max-width: 100%;
       gap: 3px;
       padding-right: 6px;
       border-right: 1px solid var(--border-color);

@@ -312,6 +312,9 @@
         const undoCount = getCanvasUndoStack(folderId).length;
 
         const cs = content.board.canvasSettings || {};
+        const isMobileViewport = (document.documentElement.clientWidth || window.innerWidth) <= 600;
+        const isMobileViewOnly = isMobileViewport && !state.canvasMobileEdit;
+        const effectiveLocked = state.canvasLocked || isMobileViewOnly;
         const fitMode = cs.fitMode || state.canvasFitMode;
         const bgMode = cs.bgMode || state.canvasBg;
         const bgColor = cs.bgColor || '';
@@ -461,6 +464,17 @@
         container.innerHTML = `
           <div id="canvasViewWrap" class="canvas-view-wrap ${state.canvasFullscreen ? 'fullscreen' : ''}">
           <div class="canvas-toolbar">
+            ${isMobileViewOnly ? `
+              <div class="canvas-toolbar-group" style="width:100%; justify-content:space-between;">
+                <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                  <button id="canvasFitPageBtn" class="btn btn-sm" type="button">Ganze Seite</button>
+                  <button id="canvasFitWidthBtn" class="btn btn-sm" type="button">Volle Breite</button>
+                  <button id="canvasResetViewBtn" class="btn btn-sm" type="button">${Math.round(state.canvasZoom * 100)} %</button>
+                  <button id="canvasFullscreenBtn" class="btn btn-sm ${state.canvasFullscreen ? 'btn-primary' : ''}" type="button" title="Vollbild">${state.canvasFullscreen ? '✕' : '⛶'}</button>
+                </div>
+                <button id="canvasMobileEditToggleBtn" class="btn btn-oak btn-sm" type="button" title="In den Bearbeitungsmodus wechseln">✏️ Bearbeiten</button>
+              </div>
+            ` : `
             <div class="canvas-toolbar-group">
               <button id="canvasUndoBtn" class="btn btn-sm" type="button" ${undoCount === 0 ? 'disabled' : ''} title="Letzte Änderung rückgängig machen (Strg+Z)">↩️</button>
               <button id="canvasLockBtn" class="btn btn-sm ${state.canvasLocked ? 'btn-oak' : ''}" type="button" title="Verschieben sperren/entsperren">
@@ -563,10 +577,12 @@
                 </div>
               </div>
               ${state.canvasFullscreen ? '<button id="canvasFullscreenQuickExitBtn" class="btn btn-primary btn-sm" type="button" title="Vollbild beenden">✕</button>' : ''}
+              ${isMobileViewport ? '<button id="canvasMobileEditToggleBtn" class="btn btn-sm" type="button" title="Zur mobilen Leseansicht wechseln">👁️ Ansicht</button>' : ''}
             </div>
+            `}
           </div>
 
-          <div id="canvasSelectionBar" class="canvas-selection-bar" style="${selectedList.length === 0 ? 'display:none;' : ''}">
+          <div id="canvasSelectionBar" class="canvas-selection-bar" style="${(selectedList.length === 0 || isMobileViewOnly) ? 'display:none;' : ''}">
             ${buildSelectionBarHtml(selectedList)}
           </div>
 
@@ -613,7 +629,7 @@
                     <div class="canvas-item ${isSelected ? 'selected' : ''} ${itemFit === 'contain' ? 'fit-contain' : ''} ${shapeCls} ${c.removeWhiteBg ? 'bg-removed' : ''}"
                          data-canvas-id="${rawItem.id}"
                          data-canvas-kind="item"
-                         style="left:${c.x}px; top:${c.y}px; width:${c.w}px; height:${c.h}px; z-index:${c.z || 1}; ${brStyle} ${frameStyle} ${shadowStyle}">
+                         style="left:${c.x}px; top:${c.y}px; width:${c.w}px; height:${c.h}px; z-index:${c.z || 1}; ${effectiveLocked ? 'touch-action:auto; cursor:pointer;' : ''} ${brStyle} ${frameStyle} ${shadowStyle}">
                       ${item.type === 'swatch'
                         ? `<div class="swatch-thumb-box" style="background-color:${escapeHtml(item.swatchColor || '#C59B6D')};"><span class="swatch-hex-chip">${escapeHtml((item.swatchColor || '#C59B6D').toUpperCase())}</span></div>`
                         : (item.type === 'note'
@@ -629,7 +645,7 @@
                       ${ovHtml}
                       ${linkUrl ? `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener" data-canvas-link="1" title="Link öffnen" style="position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; background:rgba(26,28,27,0.72); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.78rem; text-decoration:none;">↗</a>` : ''}
                       <div class="canvas-item-label">${escapeHtml(item.title || 'Bild')}</div>
-                      ${state.canvasLocked ? '' : `<div class="canvas-resize-handle" data-resize-handle="1" title="${c.freeResize ? 'Ecke ziehen (frei skalierbar)' : 'Ecke ziehen (proportional) · Umschalt+Ziehen (frei)'}"></div>`}
+                      ${effectiveLocked ? '' : `<div class="canvas-resize-handle" data-resize-handle="1" title="${c.freeResize ? 'Ecke ziehen (frei skalierbar)' : 'Ecke ziehen (proportional) · Umschalt+Ziehen (frei)'}"></div>`}
                     </div>
                   `;
                 }).join('')}
@@ -872,7 +888,12 @@
         setTimeout(updatePaletteBar, 120);
 
         // Toolbar-Buttons
-        document.getElementById('canvasFullscreenBtn').addEventListener('click', () => {
+        const bindOpt = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+        bindOpt('canvasMobileEditToggleBtn', 'click', () => {
+          state.canvasMobileEdit = !state.canvasMobileEdit;
+          renderCanvasView(container, statsEl, folderId);
+        });
+        bindOpt('canvasFullscreenBtn', 'click', () => {
           state.canvasFullscreen = !state.canvasFullscreen;
           renderCanvasView(container, statsEl, folderId);
         });
@@ -915,29 +936,29 @@
             height: Math.max(250, (maxY + pad) - top)
           };
         }
-        document.getElementById('canvasZoomInBtn').addEventListener('click', () => {
+        bindOpt('canvasZoomInBtn', 'click', () => {
           applyCanvasZoom(state.canvasZoom + 0.15);
         });
-        document.getElementById('canvasZoomOutBtn').addEventListener('click', () => {
+        bindOpt('canvasZoomOutBtn', 'click', () => {
           applyCanvasZoom(state.canvasZoom - 0.15);
         });
-        document.getElementById('canvasResetViewBtn').addEventListener('click', () => {
+        bindOpt('canvasResetViewBtn', 'click', () => {
           applyCanvasZoom(1, { left: 0, top: 0 });
         });
-        document.getElementById('canvasFitPageBtn').addEventListener('click', () => {
+        bindOpt('canvasFitPageBtn', 'click', () => {
           const b = getCanvasFitBounds();
           const availW = Math.max(200, viewport.clientWidth - 28);
           const availH = Math.max(200, viewport.clientHeight - 28);
           const z = Math.min(availW / b.width, availH / b.height);
           applyCanvasZoom(z, { left: Math.round(b.minX * z), top: Math.round(b.minY * z) });
         });
-        document.getElementById('canvasFitWidthBtn').addEventListener('click', () => {
+        bindOpt('canvasFitWidthBtn', 'click', () => {
           const b = getCanvasFitBounds();
           const availW = Math.max(200, viewport.clientWidth - 28);
           const z = availW / b.width;
           applyCanvasZoom(z, { left: Math.round(b.minX * z), top: Math.round(b.minY * z) });
         });
-        document.getElementById('canvasAutoLayoutBtn').addEventListener('click', () => {
+        bindOpt('canvasAutoLayoutBtn', 'click', () => {
           pushCanvasUndo(folderId);
           // Reihenfolge anhand aktueller visueller Position (Zeilenbänder auf Y, dann X) beibehalten
           const ordered = visualItems.slice().sort((a, b) => {
@@ -1293,7 +1314,7 @@
         }
         bindSelectionBarEvents();
 
-        document.getElementById('canvasUndoBtn').addEventListener('click', () => {
+        bindOpt('canvasUndoBtn', 'click', () => {
           if (undoCanvasAction(folderId)) renderCanvasView(container, statsEl, folderId);
         });
 
@@ -1404,16 +1425,16 @@
           }
         );
 
-        document.getElementById('canvasCollageBtn').addEventListener('click', () => {
+        bindOpt('canvasCollageBtn', 'click', () => {
           saveCanvasSetting({ collageMode: !collageMode });
           renderCanvasView(container, statsEl, folderId);
         });
 
-        document.getElementById('canvasTemplatesBtn').addEventListener('click', () => {
+        bindOpt('canvasTemplatesBtn', 'click', () => {
           openTemplatesModal(folderId, container, statsEl);
         });
 
-        document.getElementById('canvasAiLayoutBtn').addEventListener('click', () => {
+        bindOpt('canvasAiLayoutBtn', 'click', () => {
           if (visualItems.length === 0) {
             uiAlert('Bitte füge zuerst mindestens ein Bild oder Element zum Moodboard hinzu.');
             return;
@@ -1502,39 +1523,41 @@
           }
         };
 
-        document.getElementById('canvasExportPngBtn').addEventListener('click', () => {
+        bindOpt('canvasExportPngBtn', 'click', () => {
           exportCanvasToPng(folderId, visualItems, canvasElements, bgColor, bgMode, fitMode, stage, boardW, boardH);
         });
 
-        document.getElementById('canvasGridBtn').addEventListener('click', () => {
+        bindOpt('canvasGridBtn', 'click', () => {
           const next = !showGrid;
           state.canvasShowGrid = next;
           saveCanvasSetting({ showGrid: next });
           renderCanvasView(container, statsEl, folderId);
         });
-        document.getElementById('canvasSnapBtn').addEventListener('click', () => {
+        bindOpt('canvasSnapBtn', 'click', () => {
           saveCanvasSetting({ snapToGrid: !snapToGrid });
           renderCanvasView(container, statsEl, folderId);
         });
-        document.getElementById('canvasLockBtn').addEventListener('click', () => {
+        bindOpt('canvasLockBtn', 'click', () => {
           state.canvasLocked = !state.canvasLocked;
           renderCanvasView(container, statsEl, folderId);
         });
-        document.getElementById('canvasSplitBtn').addEventListener('click', () => {
+        bindOpt('canvasSplitBtn', 'click', () => {
           state.canvasSplitOpen = !state.canvasSplitOpen;
           renderCanvasView(container, statsEl, folderId);
         });
         const optBtn = document.getElementById('canvasOptionsBtn');
         const optPop = document.getElementById('canvasOptionsPopover');
-        optBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasOptionsPopover');
-          optPop.classList.toggle('hidden');
-          if (!optPop.classList.contains('hidden') && window.fitPopoverToViewport) {
-            window.fitPopoverToViewport(optPop, false);
-          }
-        });
-        optPop.addEventListener('click', (e) => e.stopPropagation());
+        if (optBtn && optPop) {
+          optBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.closeAllAppPopovers) window.closeAllAppPopovers('canvasOptionsPopover');
+            optPop.classList.toggle('hidden');
+            if (!optPop.classList.contains('hidden') && window.fitPopoverToViewport) {
+              window.fitPopoverToViewport(optPop, false);
+            }
+          });
+          optPop.addEventListener('click', (e) => e.stopPropagation());
+        }
 
         const viewMenuBtn = document.getElementById('canvasViewMenuBtn');
         const viewMenuPop = document.getElementById('canvasViewMenuPopover');
@@ -1565,7 +1588,19 @@
         // Pointer-Interaktion (Drag, Resize, Pan)
         let activeAction = null;
 
+        if (isMobileViewOnly) {
+          stage.addEventListener('click', (e) => {
+            if (e.target.closest('[data-canvas-link]')) return;
+            const itemTile = e.target.closest('.canvas-item[data-canvas-kind="item"]');
+            if (!itemTile) return;
+            const id = itemTile.getAttribute('data-canvas-id');
+            const raw = visualItems.find((x) => x.id === id);
+            if (raw && typeof openLightbox === 'function') openLightbox(resolveBoardItem(raw, folderId));
+          });
+        }
+
         stage.addEventListener('dblclick', (e) => {
+          if (isMobileViewOnly) return;
           const itemTile = e.target.closest('.canvas-item[data-canvas-kind="item"]');
           if (itemTile) {
             const id = itemTile.getAttribute('data-canvas-id');
@@ -1586,6 +1621,7 @@
         });
 
         viewport.addEventListener('pointerdown', (e) => {
+          if (isMobileViewOnly) return;
           if (e.target.closest('[data-canvas-link], button, a, input, select')) return;
           const itemEl = e.target.closest('.canvas-item');
           if (!itemEl) {

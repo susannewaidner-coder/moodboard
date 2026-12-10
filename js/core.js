@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.29';
+      const APP_VERSION = 'v1.1.30';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -92,6 +92,7 @@
         editingItem: null,
         pendingConflict: null,
         canvasZoom: 1,
+        canvasMobileEdit: false,
         canvasPanX: 0,
         canvasPanY: 0,
         canvasLocked: window.innerWidth < 640,
