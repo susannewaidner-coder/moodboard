@@ -2050,12 +2050,12 @@
             }
             const found = findItemWithFolder(id);
             if (!found) return;
-            const item = resolveBoardItem(found.item, found.fId);
-            if (item.type === 'bookmark' && item.url) {
-              window.open(item.url, '_blank', 'noopener');
+            const resolved = resolveBoardItem(found.item, found.fId);
+            if (resolved.type === 'bookmark' && resolved.url) {
+              window.open(resolved.url, '_blank', 'noopener');
               return;
             }
-            openLightbox(item);
+            openItemDetailPanel(found.item);
           });
         });
 
@@ -2095,7 +2095,7 @@
           btn.addEventListener('click', () => {
             const id = btn.getAttribute('data-edit-item');
             const item = findItemById(id);
-            if (item) openItemModal(item);
+            if (item) openItemDetailPanel(item);
           });
         });
 
@@ -2381,25 +2381,30 @@
         document.getElementById(id).classList.add('hidden');
       }
 
-      function renderItemTagPicker() {
-        const picker = document.getElementById('itemTagPicker');
-        const allOptions = Array.from(new Set([...state.globalTags, ...state.editingItemTags]));
+      function renderTagPickerInto(picker, tagSet, onToggle) {
+        if (!picker) return;
+        const allOptions = Array.from(new Set([...state.globalTags, ...tagSet]));
         if (allOptions.length === 0) {
           picker.innerHTML = '<span style="font-size:0.8rem; color:var(--text-muted);">Noch keine Tags angelegt.</span>';
           return;
         }
         picker.innerHTML = allOptions.map((tag) => {
-          const active = state.editingItemTags.has(tag);
+          const active = tagSet.has(tag);
           return `<button type="button" class="tag-pick-chip ${active ? 'active' : ''}" data-pick-tag="${escapeHtml(tag)}">${active ? '✓ ' : ''}#${escapeHtml(tag)}</button>`;
         }).join('');
         picker.querySelectorAll('[data-pick-tag]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const t = btn.getAttribute('data-pick-tag');
-            if (state.editingItemTags.has(t)) state.editingItemTags.delete(t);
-            else state.editingItemTags.add(t);
-            renderItemTagPicker();
+            if (tagSet.has(t)) tagSet.delete(t);
+            else tagSet.add(t);
+            renderTagPickerInto(picker, tagSet, onToggle);
+            if (onToggle) onToggle();
           });
         });
+      }
+
+      function renderItemTagPicker() {
+        renderTagPickerInto(document.getElementById('itemTagPicker'), state.editingItemTags);
       }
 
       function openDriveDocModal(df, folderId) {
@@ -2535,58 +2540,171 @@
         openModal('itemModal');
       }
 
-      async function openLightbox(item) {
-        document.getElementById('lightboxTitle').textContent = item.title || 'Bildvorschau';
-        const lightboxNoteEl = document.getElementById('lightboxNote');
-        if (lightboxNoteEl) {
-          lightboxNoteEl.className = 'md-content';
-          lightboxNoteEl.innerHTML = item.note ? renderMarkdown(item.note) : '';
-        }
-        const linkWrap = document.getElementById('lightboxLinkWrap');
-        const url = item.sourceUrl || item.url;
-        linkWrap.innerHTML = url ? `Quelle: <a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>` : '';
+      function closeItemDetailPanel() {
+        const panel = document.getElementById('itemDetailPanel');
+        if (panel) panel.classList.add('hidden');
+        state.detailItem = null;
+      }
 
-        const mediaWrap = document.getElementById('lightboxMediaWrap');
-        const img = document.getElementById('lightboxImg');
-        const swPrev = document.getElementById('lightboxSwatchPreview');
+      async function openItemDetailPanel(item) {
+        if (!item) return;
+        const panel = document.getElementById('itemDetailPanel');
+        if (!panel) return;
+        state.detailItem = item;
+        const resolved = resolveBoardItem(item);
+        const dataItem = resolved || item;
+        const isRef = item.type === 'ref';
+        const isSwatch = dataItem.type === 'swatch';
+        const isNote = dataItem.type === 'note';
+        const isBookmark = dataItem.type === 'bookmark';
 
-        if (item.type === 'swatch') {
-          const hex = (item.swatchColor || '#C59B6D').toUpperCase();
-          if (mediaWrap) mediaWrap.style.display = '';
+        const typeLabels = { swatch: 'Swatch', note: 'Textnotiz', bookmark: 'Web-Bookmark', image: 'Bild' };
+        document.getElementById('dpTypeBadge').textContent = (typeLabels[dataItem.type] || 'Element') + (isRef ? ' · Verknüpft' : '');
+        document.getElementById('dpHeaderTitle').textContent = dataItem.title || 'Ohne Titel';
+
+        // Vorschau oben
+        const mediaWrap = document.getElementById('dpMediaWrap');
+        const img = document.getElementById('dpImg');
+        const swPrev = document.getElementById('dpSwatchPreview');
+        if (isSwatch) {
+          const hex = (dataItem.swatchColor || '#C59B6D').toUpperCase();
+          mediaWrap.style.display = '';
           img.style.display = 'none';
           img.removeAttribute('src');
-          if (swPrev) {
-            swPrev.classList.remove('hidden');
-            swPrev.style.display = 'flex';
-            swPrev.style.backgroundColor = hex;
-            swPrev.innerHTML = `<span class="swatch-hex-chip">${escapeHtml(hex)}</span>`;
-          }
-        } else if (item.type === 'note') {
-          if (mediaWrap) mediaWrap.style.display = 'none';
+          swPrev.classList.remove('hidden');
+          swPrev.style.display = 'flex';
+          swPrev.style.backgroundColor = hex;
+          swPrev.innerHTML = `<span class="swatch-hex-chip">${escapeHtml(hex)}</span>`;
+        } else if (isNote) {
+          mediaWrap.style.display = 'none';
           img.style.display = 'none';
           img.removeAttribute('src');
-          if (swPrev) { swPrev.classList.add('hidden'); swPrev.style.display = 'none'; }
+          swPrev.classList.add('hidden');
+          swPrev.style.display = 'none';
         } else {
-          if (swPrev) { swPrev.classList.add('hidden'); swPrev.style.display = 'none'; }
+          swPrev.classList.add('hidden');
+          swPrev.style.display = 'none';
           let src = '';
-          if (item.localDataUrl) {
-            src = item.localDataUrl;
-          } else if (item.driveFileId && state.mode === 'drive') {
-            src = await DriveAdapter.fetchBlobUrl(item.driveFileId);
+          if (dataItem.localDataUrl) src = dataItem.localDataUrl;
+          else if (dataItem.driveFileId && state.mode === 'drive') {
+            try { src = await DriveAdapter.fetchBlobUrl(dataItem.driveFileId); } catch (e) { src = ''; }
           } else {
-            src = item.previewImageUrl || '';
+            src = dataItem.previewImageUrl || '';
           }
           if (src) {
-            if (mediaWrap) mediaWrap.style.display = '';
+            mediaWrap.style.display = '';
             img.style.display = '';
             img.src = src;
           } else {
-            if (mediaWrap) mediaWrap.style.display = 'none';
+            mediaWrap.style.display = 'none';
             img.style.display = 'none';
             img.removeAttribute('src');
           }
         }
-        openModal('lightboxModal');
+
+        // Direkt-Links (Quelle & Drive-Datei)
+        const srcLink = document.getElementById('dpOpenSourceLink');
+        const url = dataItem.sourceUrl || dataItem.url || '';
+        if (srcLink) {
+          srcLink.classList.toggle('hidden', !url);
+          if (url) srcLink.href = url;
+        }
+        const driveLink = document.getElementById('dpOpenDriveLink');
+        if (driveLink) {
+          driveLink.classList.toggle('hidden', !dataItem.driveFileId);
+          if (dataItem.driveFileId) driveLink.href = `https://drive.google.com/file/d/${encodeURIComponent(dataItem.driveFileId)}/view`;
+        }
+
+        // Ref-Hinweis & verknüpfte Projekte
+        const refBanner = document.getElementById('dpRefInfoBanner');
+        const showRefBanner = isRef && !isInventoryFolder(state.activeFolderId) && !isRecipesFolder(state.activeFolderId);
+        if (refBanner) {
+          refBanner.classList.toggle('hidden', !showRefBanner);
+          refBanner.style.display = showRefBanner ? '' : 'none';
+        }
+        const linkedBox = document.getElementById('dpLinkedProjectsBox');
+        if (linkedBox) {
+          const isCentralOrig = !isRef && (isInventoryFolder(state.activeFolderId) || isRecipesFolder(state.activeFolderId));
+          if (isCentralOrig) {
+            const linked = getLinkedProjectsMap().get(item.id) || [];
+            linkedBox.classList.remove('hidden');
+            linkedBox.style.display = '';
+            linkedBox.innerHTML = linked.length === 0
+              ? '🔗 <strong>Verknüpfungen:</strong> Noch in keinem Projekt verknüpft.'
+              : `<div style="margin-bottom:4px;">🔗 <strong>Verknüpft in ${linked.length} ${linked.length === 1 ? 'Projekt' : 'Projekten'}:</strong></div><div style="display:flex; flex-wrap:wrap; gap:5px;">` +
+                linked.map((p) => `<button type="button" class="btn btn-sm" data-dp-jump-proj="${escapeHtml(p.id)}" style="padding:2px 8px; font-size:0.74rem;">📁 ${escapeHtml(p.name)}</button>`).join('') +
+                '</div>';
+            linkedBox.querySelectorAll('[data-dp-jump-proj]').forEach((b) => {
+              b.addEventListener('click', () => openFolder(b.getAttribute('data-dp-jump-proj')));
+            });
+          } else {
+            linkedBox.classList.add('hidden');
+            linkedBox.style.display = 'none';
+            linkedBox.innerHTML = '';
+          }
+        }
+
+        // Felder befüllen
+        document.getElementById('dpTitleInput').value = dataItem.title || '';
+        const swGroup = document.getElementById('dpSwatchColorGroup');
+        if (swGroup) {
+          swGroup.classList.toggle('hidden', !isSwatch);
+          const swCol = (dataItem.swatchColor || '#C59B6D').toUpperCase();
+          document.getElementById('dpSwatchColorInput').value = swCol;
+          document.getElementById('dpSwatchColorHex').value = swCol;
+        }
+        document.getElementById('dpUrlGroup').style.display = (isSwatch || isNote) ? 'none' : 'block';
+        document.getElementById('dpUrlInput').value = url;
+        document.getElementById('dpPreviewGroup').style.display = isBookmark ? 'block' : 'none';
+        document.getElementById('dpPreviewInput').value = dataItem.previewImageUrl || '';
+        document.getElementById('dpFetchMetaBtn').style.display = isBookmark ? 'inline-flex' : 'none';
+        document.getElementById('dpMetaHint').textContent = '';
+
+        const repGroup = document.getElementById('dpReplaceImageGroup');
+        const repStatus = document.getElementById('dpReplaceImageStatus');
+        const repInput = document.getElementById('dpReplaceImageInput');
+        if (repInput) repInput.value = '';
+        if (repGroup) repGroup.style.display = (!isSwatch && !isNote) ? 'block' : 'none';
+        if (repStatus) {
+          if (dataItem.driveFileId) repStatus.textContent = '✅ In Google Drive gespeichert';
+          else if (dataItem.localDataUrl) repStatus.textContent = '✅ Lokal gespeichert';
+          else if (dataItem.previewImageUrl) repStatus.textContent = '⚠️ Nur externer Bild-Link';
+          else repStatus.textContent = 'Noch keine Bilddatei hinterlegt';
+        }
+
+        const noteInp = document.getElementById('dpNoteInput');
+        const notePrev = document.getElementById('dpNotePreview');
+        const noteModeBtn = document.getElementById('dpNoteToggleModeBtn');
+        noteInp.value = dataItem.note || '';
+        const showPreviewFirst = !!(dataItem.note && dataItem.note.trim());
+        state._dpNotePreviewMode = showPreviewFirst;
+        noteInp.classList.toggle('hidden', showPreviewFirst);
+        notePrev.classList.toggle('hidden', !showPreviewFirst);
+        notePrev.innerHTML = dataItem.note ? renderMarkdown(dataItem.note) : '<span style="color:var(--text-muted);">Keine Notiz</span>';
+        if (noteModeBtn) noteModeBtn.textContent = showPreviewFirst ? '✏️ Bearbeiten' : '👁️ Vorschau';
+
+        const locSelect = document.getElementById('dpLocationSelect');
+        if (locSelect) {
+          const curLoc = dataItem.location || '';
+          const locOptions = Array.from(new Set([...state.globalLocations, ...(curLoc ? [curLoc] : [])]));
+          locSelect.innerHTML = `<option value="">— Kein Lagerort —</option>` +
+            locOptions.map((l) => `<option value="${escapeHtml(l)}" ${l === curLoc ? 'selected' : ''}>📍 ${escapeHtml(l)}</option>`).join('');
+        }
+
+        state.detailTags = new Set(Array.isArray(dataItem.tags) ? dataItem.tags : []);
+        renderTagPickerInto(document.getElementById('dpTagPicker'), state.detailTags);
+
+        const shop = dataItem.shopping || { enabled: false, price: '', quantity: 1, status: 'idea' };
+        document.getElementById('dpShopEnabled').checked = !!shop.enabled;
+        document.getElementById('dpShopPrice').value = shop.price || '';
+        document.getElementById('dpShopQty').value = shop.quantity || 1;
+        document.getElementById('dpShopStatus').value = shop.status || 'idea';
+
+        panel.classList.remove('hidden');
+      }
+
+      async function openLightbox(item) {
+        await openItemDetailPanel(item);
       }
 
       /* ========================================================================
@@ -3247,6 +3365,158 @@
         }
       });
       document.getElementById('addDocBtn').addEventListener('click', createNewGoogleDoc);
+
+      document.getElementById('dpCloseBtn')?.addEventListener('click', closeItemDetailPanel);
+      document.getElementById('dpNoteToggleModeBtn')?.addEventListener('click', () => {
+        const noteInp = document.getElementById('dpNoteInput');
+        const notePrev = document.getElementById('dpNotePreview');
+        const btn = document.getElementById('dpNoteToggleModeBtn');
+        state._dpNotePreviewMode = !state._dpNotePreviewMode;
+        noteInp.classList.toggle('hidden', state._dpNotePreviewMode);
+        notePrev.classList.toggle('hidden', !state._dpNotePreviewMode);
+        if (state._dpNotePreviewMode) {
+          notePrev.innerHTML = noteInp.value.trim() ? renderMarkdown(noteInp.value) : '<span style="color:var(--text-muted);">Keine Notiz</span>';
+          btn.textContent = '✏️ Bearbeiten';
+        } else {
+          btn.textContent = '👁️ Vorschau';
+          noteInp.focus();
+        }
+      });
+      const dpSwColInp = document.getElementById('dpSwatchColorInput');
+      const dpSwColHex = document.getElementById('dpSwatchColorHex');
+      if (dpSwColInp && dpSwColHex) {
+        dpSwColInp.addEventListener('input', () => {
+          dpSwColHex.value = dpSwColInp.value.toUpperCase();
+          const swPrev = document.getElementById('dpSwatchPreview');
+          if (swPrev && !swPrev.classList.contains('hidden')) {
+            swPrev.style.backgroundColor = dpSwColHex.value;
+            swPrev.innerHTML = `<span class="swatch-hex-chip">${escapeHtml(dpSwColHex.value)}</span>`;
+          }
+        });
+        dpSwColHex.addEventListener('input', () => {
+          const v = dpSwColHex.value.trim();
+          if (/^#[0-9a-fA-F]{6}$/.test(v)) dpSwColInp.value = v;
+        });
+      }
+      document.getElementById('dpFetchMetaBtn')?.addEventListener('click', async () => {
+        const url = document.getElementById('dpUrlInput').value.trim();
+        if (!url) return;
+        const hintEl = document.getElementById('dpMetaHint');
+        hintEl.textContent = '⏳ Lade Titel & Vorschaubild…';
+        try {
+          const res = await fetch(`https://api.microlink.io?url=${encodeURIComponent(url)}`);
+          const json = await res.json();
+          if (json && json.status === 'success' && json.data) {
+            if (json.data.title) document.getElementById('dpTitleInput').value = json.data.title.trim();
+            const imgUrl = (json.data.image && json.data.image.url) || (json.data.logo && json.data.logo.url) || '';
+            if (imgUrl) document.getElementById('dpPreviewInput').value = imgUrl;
+            if (!document.getElementById('dpNoteInput').value.trim() && json.data.description) {
+              document.getElementById('dpNoteInput').value = json.data.description.trim();
+            }
+            hintEl.textContent = imgUrl ? '✅ Titel & Vorschaubild geladen.' : 'ℹ️ Titel geladen.';
+          }
+        } catch (e) {
+          hintEl.textContent = '⚠️ Metadaten konnten nicht geladen werden.';
+        }
+      });
+      const dpRepBtn = document.getElementById('dpReplaceImageBtn');
+      const dpRepInp = document.getElementById('dpReplaceImageInput');
+      if (dpRepBtn && dpRepInp) {
+        dpRepBtn.addEventListener('click', () => dpRepInp.click());
+        dpRepInp.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file || !state.detailItem) return;
+          const statusEl = document.getElementById('dpReplaceImageStatus');
+          if (statusEl) statusEl.textContent = 'Lade hoch…';
+          try {
+            let targetItem = state.detailItem;
+            let targetFolderId = state.activeFolderId;
+            if (state.detailItem.type === 'ref') {
+              const resolved = resolveBoardItem(state.detailItem);
+              if (resolved && resolved.targetItem) {
+                targetItem = resolved.targetItem;
+                targetFolderId = resolved.targetFolderId;
+              }
+            } else {
+              const found = findItemWithFolder(state.detailItem.id);
+              if (found) targetFolderId = found.fId;
+            }
+            const fc = state.folderContents[targetFolderId];
+            if (!fc) return;
+            const upRes = await uploadRaindropImageBlob(file, file.name, targetItem.raindropId || targetItem.id, targetFolderId, fc);
+            targetItem.type = 'image';
+            if (upRes.driveFileId) targetItem.driveFileId = upRes.driveFileId;
+            if (upRes.localDataUrl) targetItem.localDataUrl = upRes.localDataUrl;
+            targetItem.previewImageUrl = '';
+            scheduleBoardSave(targetFolderId);
+            renderMainView();
+            await openItemDetailPanel(state.detailItem);
+          } catch (err) {
+            if (statusEl) statusEl.textContent = '❌ Fehler: ' + err.message;
+          }
+        });
+      }
+      document.getElementById('dpSaveBtn')?.addEventListener('click', () => {
+        if (!state.detailItem) return;
+        const title = document.getElementById('dpTitleInput').value.trim();
+        const url = document.getElementById('dpUrlInput').value.trim();
+        const previewImageUrl = document.getElementById('dpPreviewInput').value.trim();
+        const note = document.getElementById('dpNoteInput').value.trim();
+        const location = document.getElementById('dpLocationSelect').value;
+        const tags = Array.from(state.detailTags || []);
+        const shopping = {
+          enabled: document.getElementById('dpShopEnabled').checked,
+          price: Math.max(0, parseFloat(document.getElementById('dpShopPrice').value) || 0),
+          quantity: Math.max(1, parseInt(document.getElementById('dpShopQty').value, 10) || 1),
+          status: document.getElementById('dpShopStatus').value || 'idea'
+        };
+
+        if (state.detailItem.type === 'ref') {
+          const resolved = resolveBoardItem(state.detailItem);
+          if (resolved && resolved.targetItem) {
+            const orig = resolved.targetItem;
+            orig.title = title || 'Ohne Titel';
+            if (orig.type === 'swatch') {
+              const rawHex = (document.getElementById('dpSwatchColorHex')?.value || '#C59B6D').trim();
+              orig.swatchColor = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toUpperCase() : (orig.swatchColor || '#C59B6D');
+            } else if (orig.type === 'image') {
+              orig.sourceUrl = url;
+            } else if (orig.type !== 'note') {
+              orig.url = url;
+              orig.previewImageUrl = previewImageUrl;
+            }
+            orig.note = note;
+            orig.location = location;
+            orig.tags = tags;
+            orig.shopping = { ...(orig.shopping || { enabled: false, quantity: 1, status: 'idea' }), price: shopping.price };
+            scheduleBoardSave(resolved.targetFolderId);
+          }
+          state.detailItem.shopping = shopping;
+          const found = findItemWithFolder(state.detailItem.id);
+          scheduleBoardSave(found ? found.fId : state.activeFolderId);
+        } else {
+          state.detailItem.title = title || 'Ohne Titel';
+          if (state.detailItem.type === 'swatch') {
+            const rawHex = (document.getElementById('dpSwatchColorHex')?.value || '#C59B6D').trim();
+            state.detailItem.swatchColor = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toUpperCase() : (state.detailItem.swatchColor || '#C59B6D');
+          } else if (state.detailItem.type === 'image') {
+            state.detailItem.sourceUrl = url;
+          } else if (state.detailItem.type !== 'note') {
+            state.detailItem.url = url;
+            state.detailItem.previewImageUrl = previewImageUrl;
+          }
+          state.detailItem.note = note;
+          state.detailItem.location = location;
+          state.detailItem.tags = tags;
+          state.detailItem.shopping = shopping;
+          const found = findItemWithFolder(state.detailItem.id);
+          scheduleBoardSave(found ? found.fId : state.activeFolderId);
+        }
+        renderMainView();
+        openItemDetailPanel(state.detailItem);
+        showSyncStatus('✅ Metadaten gespeichert', true);
+        setTimeout(() => showSyncStatus('', false), 2200);
+      });
 
       document.getElementById('saveItemBtn').addEventListener('click', async () => {
         const title = document.getElementById('itemTitleInput').value.trim();
@@ -4089,6 +4359,9 @@
             const openModals = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)')).filter((m) => m.id !== 'uiDialogModal');
             if (openModals.length > 0) {
               closeModal(openModals[openModals.length - 1].id);
+            } else {
+              const dp = document.getElementById('itemDetailPanel');
+              if (dp && !dp.classList.contains('hidden')) closeItemDetailPanel();
             }
           }
         });
@@ -4692,7 +4965,7 @@
 
           row.querySelector('[data-edit-shop]').addEventListener('click', async () => {
             if (kind === 'item') {
-              openItemModal(entry.ref);
+              openItemDetailPanel(entry.ref);
             } else {
               const res = await uiPromptForm('Einkaufsposten bearbeiten', [
                 { key: 'title', label: 'Bezeichnung', value: entry.ref.title, required: true },

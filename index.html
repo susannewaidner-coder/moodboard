@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.33" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.34" />
 </head>
 <body>
   <div class="app-shell">
@@ -196,6 +196,120 @@
 
       <main id="viewContainer" class="view-content"></main>
     </div>
+
+    <!-- ======================================================================
+         RECHTER DETAIL-FRAME: VORSCHAU & METADATEN
+         ====================================================================== -->
+    <aside id="itemDetailPanel" class="detail-panel hidden" aria-label="Vorschau &amp; Metadaten">
+      <div class="detail-panel-header">
+        <div style="min-width:0;">
+          <div id="dpTypeBadge" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted); font-weight:700;">Vorschau</div>
+          <h2 id="dpHeaderTitle" style="margin:0; font-size:1rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Element</h2>
+        </div>
+        <button id="dpCloseBtn" class="btn-icon" type="button" title="Vorschau schließen (Esc)">✕</button>
+      </div>
+
+      <div class="detail-panel-scroll">
+        <div id="dpMediaWrap" class="detail-panel-media">
+          <img id="dpImg" alt="" style="max-width:100%; max-height:260px; border-radius:var(--radius-sm); object-fit:contain;" />
+          <div id="dpSwatchPreview" class="hidden" style="height:120px; border-radius:var(--radius-sm); display:flex; align-items:flex-end; justify-content:flex-start; padding:10px;"></div>
+        </div>
+
+        <div id="dpQuickLinks" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          <a id="dpOpenSourceLink" class="btn btn-sm hidden" href="#" target="_blank" rel="noopener" style="text-decoration:none;">↗ Quelle öffnen</a>
+          <a id="dpOpenDriveLink" class="btn btn-sm hidden" href="#" target="_blank" rel="noopener" style="text-decoration:none;">☁️ Drive-Datei öffnen</a>
+        </div>
+
+        <div id="dpRefInfoBanner" class="hidden" style="background:var(--card-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:8px 10px; font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;">
+          🔗 <strong>Verknüpftes Element:</strong> Metadaten werden zentral im Inventar/Rezept-Ordner gespeichert. Einkaufsstatus &amp; Menge gelten nur für dieses Projekt.
+        </div>
+        <div id="dpLinkedProjectsBox" class="hidden" style="background:var(--card-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:8px 10px; font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="dpTitleInput">Titel</label>
+          <input id="dpTitleInput" class="form-control" type="text" placeholder="Titel..." />
+        </div>
+
+        <div class="form-group hidden" id="dpSwatchColorGroup">
+          <label class="form-label" for="dpSwatchColorHex">Farbe (Swatch)</label>
+          <div class="hex-color-pair">
+            <input id="dpSwatchColorInput" type="color" value="#C59B6D" title="Farbe wählen" />
+            <input id="dpSwatchColorHex" class="form-control hex-input" type="text" maxlength="7" value="#C59B6D" placeholder="#C59B6D" />
+          </div>
+        </div>
+
+        <div class="form-group" id="dpUrlGroup">
+          <label class="form-label" for="dpUrlInput">Webseiten- / Quellen-URL</label>
+          <div style="display:flex; gap:6px;">
+            <input id="dpUrlInput" class="form-control" type="url" placeholder="https://..." style="flex:1;" />
+            <button id="dpFetchMetaBtn" class="btn btn-sm" type="button" title="Titel &amp; Vorschaubild laden">✨ Auto</button>
+          </div>
+          <div id="dpMetaHint" class="form-hint"></div>
+        </div>
+
+        <div class="form-group" id="dpPreviewGroup">
+          <label class="form-label" for="dpPreviewInput">Vorschaubild-URL (optional)</label>
+          <input id="dpPreviewInput" class="form-control" type="url" placeholder="https://.../bild.jpg" />
+        </div>
+
+        <div class="form-group" id="dpReplaceImageGroup" style="display:none;">
+          <label class="form-label">Bilddatei in Drive / Projekt</label>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input id="dpReplaceImageInput" type="file" accept="image/*" style="display:none;" />
+            <button id="dpReplaceImageBtn" class="btn btn-sm" type="button">📤 Bild ersetzen</button>
+            <span id="dpReplaceImageStatus" class="form-hint" style="margin:0;"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label class="form-label" for="dpNoteInput" style="margin:0;">Notiz (Markdown)</label>
+            <button id="dpNoteToggleModeBtn" class="btn btn-sm" type="button" style="padding:2px 8px; font-size:0.74rem;">👁️ Vorschau</button>
+          </div>
+          <textarea id="dpNoteInput" class="form-control" rows="6" style="min-height:130px; resize:vertical; line-height:1.48;" placeholder="Notiz oder Markdown eingeben..."></textarea>
+          <div id="dpNotePreview" class="md-content hidden" style="padding:8px 10px; border:1px solid var(--border-color); border-radius:var(--radius-sm); background:var(--card-subtle); min-height:72px; font-size:0.85rem;"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="dpLocationSelect">📍 Lagerort</label>
+          <select id="dpLocationSelect" class="form-control"></select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Tags</label>
+          <div id="dpTagPicker" class="tag-picker-box"></div>
+        </div>
+
+        <div class="form-group" style="border-top:1px solid var(--border-color); padding-top:10px;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:0.84rem; cursor:pointer; margin-bottom:8px;">
+            <input id="dpShopEnabled" type="checkbox" />
+            <span>🛒 Auf Einkaufsliste / im Budget berücksichtigen</span>
+          </label>
+          <div style="display:grid; grid-template-columns:1fr 70px 1fr; gap:6px;">
+            <div>
+              <label class="form-label" for="dpShopPrice" style="font-size:0.74rem;">Preis (€)</label>
+              <input id="dpShopPrice" class="form-control" type="number" min="0" step="0.01" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="form-label" for="dpShopQty" style="font-size:0.74rem;">Menge</label>
+              <input id="dpShopQty" class="form-control" type="number" min="1" step="1" value="1" />
+            </div>
+            <div>
+              <label class="form-label" for="dpShopStatus" style="font-size:0.74rem;">Status</label>
+              <select id="dpShopStatus" class="form-control">
+                <option value="idea">💡 Idee</option>
+                <option value="ordered">📦 Bestellt</option>
+                <option value="bought">✅ Vorhanden</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-panel-footer">
+        <button id="dpSaveBtn" class="btn btn-primary" type="button" style="flex:1;">💾 Speichern</button>
+      </div>
+    </aside>
   </div>
 
   <!-- Versteckter File-Input für Upload / Handy-Kamera -->
@@ -353,24 +467,6 @@
         <button class="btn" data-close-modal="itemModal" type="button">Abbrechen</button>
         <button id="saveItemBtn" class="btn btn-primary" type="button">Speichern</button>
       </div>
-    </div>
-  </div>
-
-  <!-- ======================================================================
-       MODAL: LIGHTBOX FÜR BILD-VORSCHAU
-       ====================================================================== -->
-  <div id="lightboxModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card" style="max-width:780px;">
-      <div class="modal-header">
-        <h2 id="lightboxTitle" class="modal-title">Bildvorschau</h2>
-        <button class="btn-icon" data-close-modal="lightboxModal" type="button">✕</button>
-      </div>
-      <div id="lightboxMediaWrap" style="text-align:center; background:var(--card-subtle); border-radius:var(--radius-md); padding:10px; margin-bottom:12px;">
-        <img id="lightboxImg" alt="" style="max-width:100%; max-height:62vh; border-radius:var(--radius-sm); object-fit:contain;" />
-        <div id="lightboxSwatchPreview" class="hidden" style="height:150px; border-radius:var(--radius-sm); display:flex; align-items:flex-end; justify-content:flex-start; padding:12px;"></div>
-      </div>
-      <p id="lightboxNote" style="font-size:0.9rem; color:var(--text-secondary); margin:0 0 8px; white-space:pre-line;"></p>
-      <div id="lightboxLinkWrap" style="font-size:0.85rem;"></div>
     </div>
   </div>
 
@@ -1052,9 +1148,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.33"></script>
-  <script defer src="js/views.js?v=1.1.33"></script>
-  <script defer src="js/canvas-home.js?v=1.1.33"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.33"></script>
+  <script defer src="js/core.js?v=1.1.34"></script>
+  <script defer src="js/views.js?v=1.1.34"></script>
+  <script defer src="js/canvas-home.js?v=1.1.34"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.34"></script>
 </body>
 </html>

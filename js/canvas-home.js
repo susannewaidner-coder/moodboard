@@ -1636,7 +1636,7 @@
             if (!itemTile) return;
             const id = itemTile.getAttribute('data-canvas-id');
             const raw = visualItems.find((x) => x.id === id);
-            if (raw && typeof openLightbox === 'function') openLightbox(resolveBoardItem(raw, folderId));
+            if (raw && typeof openItemDetailPanel === 'function') openItemDetailPanel(raw);
           });
         }
 
@@ -1646,7 +1646,7 @@
           if (itemTile) {
             const id = itemTile.getAttribute('data-canvas-id');
             const raw = visualItems.find((x) => x.id === id);
-            if (raw) openItemModal(raw);
+            if (raw && typeof openItemDetailPanel === 'function') openItemDetailPanel(raw);
             return;
           }
           const itemEl = e.target.closest('.canvas-item[data-canvas-kind="el"]');
