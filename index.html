@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://accounts.google.com" crossorigin />
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=1.1.34" />
+  <link rel="stylesheet" href="css/styles.css?v=1.1.35" />
 </head>
 <body>
   <div class="app-shell">
@@ -201,17 +201,21 @@
          RECHTER DETAIL-FRAME: VORSCHAU & METADATEN
          ====================================================================== -->
     <aside id="itemDetailPanel" class="detail-panel hidden" aria-label="Vorschau &amp; Metadaten">
+      <div id="dpResizer" class="detail-panel-resizer" title="Breite ziehen (Doppelklick zum Zurücksetzen)" aria-hidden="true"></div>
       <div class="detail-panel-header">
-        <div style="min-width:0;">
+        <div style="min-width:0; flex:1;">
           <div id="dpTypeBadge" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted); font-weight:700;">Vorschau</div>
           <h2 id="dpHeaderTitle" style="margin:0; font-size:1rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Element</h2>
         </div>
-        <button id="dpCloseBtn" class="btn-icon" type="button" title="Vorschau schließen (Esc)">✕</button>
+        <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+          <button id="dpExpandBtn" class="btn-icon" type="button" title="Vorschau-Breite vergrößern/verkleinern">⤢</button>
+          <button id="dpCloseBtn" class="btn-icon" type="button" title="Vorschau schließen (Esc)">✕</button>
+        </div>
       </div>
 
       <div class="detail-panel-scroll">
         <div id="dpMediaWrap" class="detail-panel-media">
-          <img id="dpImg" alt="" style="max-width:100%; max-height:260px; border-radius:var(--radius-sm); object-fit:contain;" />
+          <img id="dpImg" alt="" style="width:100%; max-height:clamp(260px, 55vh, 650px); border-radius:var(--radius-sm); object-fit:contain;" />
           <div id="dpSwatchPreview" class="hidden" style="height:120px; border-radius:var(--radius-sm); display:flex; align-items:flex-end; justify-content:flex-start; padding:10px;"></div>
         </div>
 
@@ -1148,9 +1152,9 @@
     </div>
   </div>
 
-  <script defer src="js/core.js?v=1.1.34"></script>
-  <script defer src="js/views.js?v=1.1.34"></script>
-  <script defer src="js/canvas-home.js?v=1.1.34"></script>
-  <script defer src="js/ai-pdf.js?v=1.1.34"></script>
+  <script defer src="js/core.js?v=1.1.35"></script>
+  <script defer src="js/views.js?v=1.1.35"></script>
+  <script defer src="js/canvas-home.js?v=1.1.35"></script>
+  <script defer src="js/ai-pdf.js?v=1.1.35"></script>
 </body>
 </html>

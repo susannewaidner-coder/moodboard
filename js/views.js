@@ -3367,6 +3367,67 @@
       document.getElementById('addDocBtn').addEventListener('click', createNewGoogleDoc);
 
       document.getElementById('dpCloseBtn')?.addEventListener('click', closeItemDetailPanel);
+      {
+        const DP_DEFAULT_WIDTH = 390;
+        const DP_EXPANDED_WIDTH = 620;
+        const DP_MIN_WIDTH = 320;
+        const DP_WIDTH_LS_KEY = 'mb_detail_panel_width';
+        const getDpMaxWidth = () => Math.max(DP_MIN_WIDTH, Math.min(900, Math.floor(window.innerWidth * 0.7)));
+        const applyDpWidth = (widthPx, persist = false) => {
+          const panel = document.getElementById('itemDetailPanel');
+          if (!panel) return DP_DEFAULT_WIDTH;
+          const clamped = Math.max(DP_MIN_WIDTH, Math.min(getDpMaxWidth(), Math.round(widthPx)));
+          panel.style.setProperty('--detail-panel-width', `${clamped}px`);
+          const expandBtn = document.getElementById('dpExpandBtn');
+          if (expandBtn) {
+            const isWide = clamped >= 520;
+            expandBtn.textContent = isWide ? '⤡' : '⤢';
+            expandBtn.title = isWide ? 'Standardbreite wiederherstellen' : 'Vorschau-Breite vergrößern';
+          }
+          if (persist) {
+            try { localStorage.setItem(DP_WIDTH_LS_KEY, String(clamped)); } catch (err) {}
+          }
+          return clamped;
+        };
+        const savedDpWidth = Number(localStorage.getItem(DP_WIDTH_LS_KEY) || 0);
+        if (savedDpWidth >= DP_MIN_WIDTH) applyDpWidth(savedDpWidth, false);
+
+        document.getElementById('dpExpandBtn')?.addEventListener('click', () => {
+          const panel = document.getElementById('itemDetailPanel');
+          const curWidth = panel ? panel.getBoundingClientRect().width : DP_DEFAULT_WIDTH;
+          applyDpWidth(curWidth >= 520 ? DP_DEFAULT_WIDTH : DP_EXPANDED_WIDTH, true);
+        });
+
+        const dpResizer = document.getElementById('dpResizer');
+        if (dpResizer) {
+          dpResizer.addEventListener('dblclick', () => applyDpWidth(DP_DEFAULT_WIDTH, true));
+          dpResizer.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            const panel = document.getElementById('itemDetailPanel');
+            if (!panel) return;
+            e.preventDefault();
+            const startX = e.clientX;
+            const startWidth = panel.getBoundingClientRect().width || DP_DEFAULT_WIDTH;
+            let lastWidth = startWidth;
+            panel.classList.add('resizing');
+            try { dpResizer.setPointerCapture(e.pointerId); } catch (err) {}
+
+            const onMove = (ev) => {
+              lastWidth = applyDpWidth(startWidth + (startX - ev.clientX), false);
+            };
+            const onEnd = () => {
+              panel.classList.remove('resizing');
+              applyDpWidth(lastWidth, true);
+              dpResizer.removeEventListener('pointermove', onMove);
+              dpResizer.removeEventListener('pointerup', onEnd);
+              dpResizer.removeEventListener('pointercancel', onEnd);
+            };
+            dpResizer.addEventListener('pointermove', onMove);
+            dpResizer.addEventListener('pointerup', onEnd);
+            dpResizer.addEventListener('pointercancel', onEnd);
+          });
+        }
+      }
       document.getElementById('dpNoteToggleModeBtn')?.addEventListener('click', () => {
         const noteInp = document.getElementById('dpNoteInput');
         const notePrev = document.getElementById('dpNotePreview');
