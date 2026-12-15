@@ -2934,6 +2934,10 @@
               noteInp.value = json.data.description.trim();
             }
             hintEl.textContent = imgUrl ? '✅ Titel & Vorschaubild geladen.' : 'ℹ️ Titel geladen (kein OG-Bild gefunden – Screenshot-Fallback genutzt).';
+          } else {
+            hintEl.textContent = /amazon\./i.test(url)
+              ? '⚠️ Amazon blockiert automatische Abfragen – bitte über die Chrome Extension speichern oder Bild-URL manuell einfügen.'
+              : '⚠️ Seite blockiert Metadaten-Abruf – Screenshot-Fallback genutzt.';
           }
           if (!prevInp.value.trim()) {
             prevInp.value = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(url)}?w=600`;
@@ -2944,7 +2948,9 @@
             prevInp.value = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(url)}?w=600`;
             updateBookmarkPreviewThumb();
           }
-          hintEl.textContent = 'ℹ️ Seiten-Screenshot als Vorschaubild gesetzt.';
+          hintEl.textContent = /amazon\./i.test(url)
+            ? '⚠️ Amazon blockiert automatische Abfragen – bitte über die Chrome Extension speichern oder Bild-URL manuell einfügen.'
+            : 'ℹ️ Seiten-Screenshot als Vorschaubild gesetzt.';
         }
       }
 
