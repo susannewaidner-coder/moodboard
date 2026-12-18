@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.36';
+      const APP_VERSION = 'v1.1.37';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -447,6 +447,19 @@
           return res;
         },
 
+        async findFolderByPath(segments) {
+          let parentId = 'root';
+          for (const seg of segments) {
+            const escapedSeg = seg.replace(/'/g, "\\'");
+            const q = encodeURIComponent(`name='${escapedSeg}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parentId}' in parents`);
+            const res = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
+            const data = await res.json();
+            if (!data.files || data.files.length === 0) return null;
+            parentId = data.files[0].id;
+          }
+          return parentId;
+        },
+
         async ensureRootFolder(rootName) {
           const segments = String(rootName || 'Moodboards').split('/').map((s) => s.trim()).filter(Boolean);
           if (segments.length > 1) {
@@ -467,14 +480,14 @@
           }
 
           const targetName = segments[0] || 'Moodboards';
-          const escaped = targetName.replace(/'/g, "\\'");
-          const qRoot = encodeURIComponent(`name='${escaped}' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'root' in parents`);
-          const resRoot = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${qRoot}&fields=files(id,name)`);
-          const dataRoot = await resRoot.json();
-          if (dataRoot.files && dataRoot.files.length > 0) return dataRoot.files[0].id;
+          if (targetName === 'Moodboards') {
+            const movedId = await this.findFolderByPath(['Vibe Coding', 'Moodboard', 'Moodboards']);
+            if (movedId) return movedId;
+          }
 
+          const escaped = targetName.replace(/'/g, "\\'");
           const qAny = encodeURIComponent(`name='${escaped}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-          const resAny = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${qAny}&fields=files(id,name)`);
+          const resAny = await this.apiFetch(`https://www.googleapis.com/drive/v3/files?q=${qAny}&orderBy=createdTime&fields=files(id,name)`);
           const dataAny = await resAny.json();
           if (dataAny.files && dataAny.files.length > 0) return dataAny.files[0].id;
 
