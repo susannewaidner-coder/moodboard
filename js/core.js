@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.41';
+      const APP_VERSION = 'v1.1.42';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -20,7 +20,9 @@
         expandedFolders: 'mb_expanded_folders',
         sidebarScroll: 'mb_sidebar_scroll',
         cardFields: 'mb_card_fields',
-        galleryCols: 'mb_gallery_cols'
+        galleryCols: 'mb_gallery_cols',
+        authToken: 'mb_oauth_token',
+        hasConsented: 'mb_oauth_consented'
       };
 
       const DEFAULT_CARD_FIELDS = {
@@ -669,6 +671,46 @@
       /* ========================================================================
          5. AUTHENTIFIZIERUNG & 401-OFFLINE-PUFFER
          ======================================================================== */
+      function saveAuthToken(accessToken, expiresAt, scope) {
+        try {
+          localStorage.setItem(LS_KEYS.authToken, JSON.stringify({ accessToken, expiresAt, scope }));
+          localStorage.setItem(LS_KEYS.hasConsented, '1');
+        } catch (e) {}
+      }
+
+      function clearAuthToken() {
+        localStorage.removeItem(LS_KEYS.authToken);
+      }
+
+      function restoreAuthSession() {
+        if (localStorage.getItem(LS_KEYS.demoMode) === '1') return false;
+        const { clientId, scope } = getSettings();
+        if (!clientId) return false;
+        try {
+          const raw = localStorage.getItem(LS_KEYS.authToken);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.accessToken || parsed.scope !== scope) return false;
+          if (Number(parsed.expiresAt || 0) <= Date.now() + 60000) {
+            clearAuthToken();
+            return false;
+          }
+          state.accessToken = parsed.accessToken;
+          state.tokenExpiresAt = Number(parsed.expiresAt);
+          state.mode = 'drive';
+          updateAuthUI();
+          renderSidebar();
+          (async () => {
+            await flushPendingLocalSaves();
+            await loadDriveWorkspace();
+          })();
+          return true;
+        } catch (e) {
+          clearAuthToken();
+          return false;
+        }
+      }
+
       function initAuthClient() {
         const { clientId, scope } = getSettings();
         if (!clientId || !window.google || !google.accounts || !google.accounts.oauth2) return false;
@@ -683,6 +725,7 @@
             state.accessToken = tokenResponse.access_token;
             state.tokenExpiresAt = Date.now() + (Number(tokenResponse.expires_in || 3600) * 1000);
             state.mode = 'drive';
+            saveAuthToken(state.accessToken, state.tokenExpiresAt, scope);
             localStorage.removeItem(LS_KEYS.demoMode);
             document.getElementById('tokenExpiredBanner').classList.add('hidden');
             document.getElementById('demoBanner').classList.add('hidden');
@@ -704,11 +747,13 @@
           uiAlert('Google Identity Services Script wird noch geladen oder ist offline. Bitte kurz warten.');
           return;
         }
-        state.tokenClient.requestAccessToken({ prompt: state.accessToken ? '' : 'consent' });
+        const hasConsented = localStorage.getItem(LS_KEYS.hasConsented) === '1';
+        state.tokenClient.requestAccessToken({ prompt: (state.accessToken || hasConsented) ? '' : 'consent' });
       }
 
       function handleTokenExpired() {
         state.accessToken = null;
+        clearAuthToken();
         document.getElementById('tokenExpiredBanner').classList.remove('hidden');
         updateAuthUI();
       }

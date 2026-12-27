@@ -2867,10 +2867,16 @@
       });
 
       document.getElementById('saveSettingsBtn').addEventListener('click', () => {
-        localStorage.setItem(LS_KEYS.clientId, document.getElementById('clientIdInput').value.trim());
+        const prevSettings = getSettings();
+        const nextClientId = document.getElementById('clientIdInput').value.trim();
+        const nextScope = document.getElementById('scopeSelect').value;
+        localStorage.setItem(LS_KEYS.clientId, nextClientId);
         localStorage.setItem(LS_KEYS.rootName, document.getElementById('rootFolderInput').value.trim() || 'Moodboards');
-        localStorage.setItem(LS_KEYS.scope, document.getElementById('scopeSelect').value);
+        localStorage.setItem(LS_KEYS.scope, nextScope);
         localStorage.setItem(LS_KEYS.geminiKey, document.getElementById('geminiKeyInput').value.trim());
+        if (prevSettings.clientId !== nextClientId || prevSettings.scope !== nextScope) {
+          clearAuthToken();
+        }
         state.tokenClient = null;
         closeModal('settingsModal');
         initAuthClient();

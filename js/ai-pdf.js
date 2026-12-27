@@ -764,7 +764,7 @@
       applyTheme(localStorage.getItem(LS_KEYS.theme) || 'day');
       if (localStorage.getItem(LS_KEYS.demoMode) === '1') {
         startDemoMode();
-      } else {
+      } else if (!restoreAuthSession()) {
         updateAuthUI();
         renderSidebar();
         renderMainView();
