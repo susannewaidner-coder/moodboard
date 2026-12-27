@@ -2846,14 +2846,7 @@
       document.getElementById('exitDemoBtn').addEventListener('click', requestGoogleSignIn);
 
       document.getElementById('newRootFolderBtn').addEventListener('click', () => {
-        document.querySelectorAll('[data-project-only-action="1"]').forEach((el) => {
-          el.style.display = (isFolderContext && !isInventoryFolder(state.activeFolderId) && !isRecipesFolder(state.activeFolderId)) ? '' : 'none';
-        });
-        document.querySelectorAll('[data-canvas-only-action="1"]').forEach((el) => {
-          el.style.display = (isFolderContext && state.activeView === 'canvas') ? '' : 'none';
-        });
-
-        if (state.mode === 'unauthenticated') {
+        if (state.mode === 'unauthenticated' || !state.rootFolderId) {
           uiAlert('Bitte verbinde dich zuerst mit Google Drive oder starte den Demo-Modus.');
           return;
         }
