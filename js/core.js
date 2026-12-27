@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.39';
+      const APP_VERSION = 'v1.1.40';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -66,7 +66,36 @@
 
       const CLIENT_SESSION_ID = 'sess-' + Math.random().toString(36).slice(2, 10);
 
+      /**
+       * Extracts Web Share Target parameters (?title=...&text=...&url=...) on startup
+       * and removes them from the address bar so page reloads do not re-trigger the modal.
+       */
+      function extractPendingShareFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const rawTitle = (params.get('title') || '').trim();
+        const rawText = (params.get('text') || '').trim();
+        const rawUrl = (params.get('url') || '').trim();
+        if (!rawTitle && !rawText && !rawUrl) return null;
+
+        let resolvedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+        if (!resolvedUrl && rawText) {
+          const match = rawText.match(/https?:\/\/[^\s<>"']+/i);
+          if (match) resolvedUrl = match[0];
+        }
+
+        params.delete('title');
+        params.delete('text');
+        params.delete('url');
+        const nextSearch = params.toString();
+        const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, cleanUrl);
+
+        if (!resolvedUrl && !rawText) return null;
+        return { url: resolvedUrl, title: rawTitle, text: rawText };
+      }
+
       const state = {
+        pendingShare: extractPendingShareFromUrl(),
         mode: 'unauthenticated', // 'unauthenticated' | 'drive' | 'demo'
         accessToken: null,
         tokenExpiresAt: 0,

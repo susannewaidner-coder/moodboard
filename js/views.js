@@ -813,6 +813,16 @@
         } else {
           renderPlanningView(container, statsEl, state.activeFolderId, 'budget');
         }
+
+        if (state.pendingShare) {
+          const share = state.pendingShare;
+          state.pendingShare = null;
+          openItemModal(null, 'bookmark');
+          if (share.url) document.getElementById('itemUrlInput').value = share.url;
+          if (share.title) document.getElementById('itemTitleInput').value = share.title;
+          if (!share.url && share.text) document.getElementById('itemNoteInput').value = share.text;
+          if (share.url) fetchBookmarkMetadata(false);
+        }
       }
 
       function countActiveGalleryFilters(includeScope = false) {
