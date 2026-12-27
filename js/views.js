@@ -1,5 +1,31 @@
 'use strict';
 
+      /**
+       * Appends a fixed-position popover menu to document.body and positions it
+       * within the viewport, flipping above the anchor if there is not enough space below.
+       */
+      function positionPopoverMenu(menu, anchorRect, alignRight = false) {
+        const margin = 8;
+        menu.style.visibility = 'hidden';
+        document.body.appendChild(menu);
+
+        const menuW = menu.offsetWidth || 190;
+        const menuH = menu.offsetHeight || 160;
+
+        let top = anchorRect.bottom + 4;
+        if (top + menuH > window.innerHeight - margin) {
+          const aboveTop = anchorRect.top - menuH - 4;
+          top = aboveTop >= margin ? aboveTop : Math.max(margin, window.innerHeight - menuH - margin);
+        }
+
+        let left = alignRight ? (anchorRect.right - menuW) : anchorRect.left;
+        left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, left));
+
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
+        menu.style.visibility = '';
+      }
+
       /* ========================================================================
          7. SIDEBAR (VERSCHACHTELTER ORDNERBAUM)
          ======================================================================== */
@@ -266,8 +292,6 @@
             menu.id = 'treeMenuPopover';
             menu.setAttribute('data-for', fId);
             menu.className = 'tree-menu-popover';
-            menu.style.top = `${Math.min(window.innerHeight - 100, rect.bottom + 4)}px`;
-            menu.style.left = `${Math.min(window.innerWidth - 185, rect.left)}px`;
             const isInvRoot = fId === state.inventoryRootId || fId === state.recipesRootId;
             menu.innerHTML = `
               <button class="tree-menu-item" data-menu-action="sub" type="button">＋ Unterordner anlegen</button>
@@ -301,7 +325,7 @@
               closeFolderMenu();
               promptDeleteFolder(fId);
             });
-            document.body.appendChild(menu);
+            positionPopoverMenu(menu, rect, false);
             document.addEventListener('click', closeFolderMenu, { once: true });
           });
         });
@@ -2075,8 +2099,6 @@
             const menu = document.createElement('div');
             menu.id = 'itemMenuPopover';
             menu.className = 'tree-menu-popover';
-            menu.style.top = `${Math.min(window.innerHeight - 160, rect.bottom + 4)}px`;
-            menu.style.left = `${Math.max(10, Math.min(window.innerWidth - 210, rect.left))}px`;
             menu.innerHTML = `<div style="padding:4px 8px; font-size:0.72rem; color:var(--text-muted); font-weight:600;">Verknüpft in Projekten:</div>` +
               projects.map((p) => `<button class="tree-menu-item" data-jump-proj="${escapeHtml(p.id)}" type="button">📁 ${escapeHtml(p.name)}</button>`).join('');
             menu.addEventListener('click', (ev) => ev.stopPropagation());
@@ -2086,7 +2108,7 @@
                 openFolder(pBtn.getAttribute('data-jump-proj'));
               });
             });
-            document.body.appendChild(menu);
+            positionPopoverMenu(menu, rect, false);
             document.addEventListener('click', () => menu.remove(), { once: true });
           });
         });
@@ -2119,8 +2141,6 @@
             menu.id = 'itemMenuPopover';
             menu.setAttribute('data-for', id);
             menu.className = 'tree-menu-popover';
-            menu.style.top = `${Math.min(window.innerHeight - 130, rect.bottom + 4)}px`;
-            menu.style.left = `${Math.max(10, Math.min(window.innerWidth - 195, rect.right - 180))}px`;
             const canMoveToInv = !isInventoryFolder(fId) && !isRecipesFolder(fId) && item.type !== 'ref';
             const delLabel = item.type === 'ref' ? '🔗 Aus Projekt entfernen' : '🗑 Löschen';
             menu.innerHTML = `
@@ -2157,7 +2177,7 @@
               menu.remove();
               deleteItemById(id, folderId || fId);
             });
-            document.body.appendChild(menu);
+            positionPopoverMenu(menu, rect, true);
             document.addEventListener('click', () => menu.remove(), { once: true });
           });
         });
