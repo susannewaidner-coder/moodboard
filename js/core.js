@@ -4,7 +4,7 @@
       /* ========================================================================
          1. KONFIGURATION & STATE
          ======================================================================== */
-      const APP_VERSION = 'v1.1.40';
+      const APP_VERSION = 'v1.1.41';
       const LS_KEYS = {
         clientId: 'mb_oauth_client_id',
         rootName: 'mb_root_folder_name',
@@ -67,31 +67,40 @@
       const CLIENT_SESSION_ID = 'sess-' + Math.random().toString(36).slice(2, 10);
 
       /**
-       * Extracts Web Share Target parameters (?title=...&text=...&url=...) on startup
-       * and removes them from the address bar so page reloads do not re-trigger the modal.
+       * Extracts Web Share Target and Bookmarklet parameters (?title=...&text=...&url=...&image=...&price=...)
+       * on startup and removes them from the address bar so page reloads do not re-trigger the modal.
        */
       function extractPendingShareFromUrl() {
         const params = new URLSearchParams(window.location.search);
-        const rawTitle = (params.get('title') || '').trim();
+        let rawTitle = (params.get('title') || '').trim();
         const rawText = (params.get('text') || '').trim();
         const rawUrl = (params.get('url') || '').trim();
-        if (!rawTitle && !rawText && !rawUrl) return null;
+        const rawImage = (params.get('image') || '').trim();
+        const rawPrice = (params.get('price') || '').trim();
+        if (!rawTitle && !rawText && !rawUrl && !rawImage) return null;
 
         let resolvedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
         if (!resolvedUrl && rawText) {
           const match = rawText.match(/https?:\/\/[^\s<>"']+/i);
-          if (match) resolvedUrl = match[0];
+          if (match) {
+            resolvedUrl = match[0];
+            if (!rawTitle) {
+              rawTitle = rawText.replace(match[0], '').replace(/[\s\-–:|]+$/, '').trim();
+            }
+          }
         }
 
-        params.delete('title');
-        params.delete('text');
-        params.delete('url');
+        const resolvedImage = /^https?:\/\//i.test(rawImage) ? rawImage : '';
+        const parsedPrice = parseFloat(rawPrice.replace(',', '.'));
+        const resolvedPrice = (!Number.isNaN(parsedPrice) && parsedPrice > 0) ? parsedPrice : 0;
+
+        ['title', 'text', 'url', 'image', 'price'].forEach((k) => params.delete(k));
         const nextSearch = params.toString();
         const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
         window.history.replaceState({}, document.title, cleanUrl);
 
-        if (!resolvedUrl && !rawText) return null;
-        return { url: resolvedUrl, title: rawTitle, text: rawText };
+        if (!resolvedUrl && !rawText && !resolvedImage) return null;
+        return { url: resolvedUrl, title: rawTitle, text: rawText, image: resolvedImage, price: resolvedPrice };
       }
 
       const state = {

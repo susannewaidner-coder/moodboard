@@ -820,8 +820,16 @@
           openItemModal(null, 'bookmark');
           if (share.url) document.getElementById('itemUrlInput').value = share.url;
           if (share.title) document.getElementById('itemTitleInput').value = share.title;
+          if (share.image) {
+            document.getElementById('itemPreviewInput').value = share.image;
+            updateBookmarkPreviewThumb();
+          }
+          if (share.price > 0) {
+            document.getElementById('itemShopEnabled').checked = true;
+            document.getElementById('itemShopPrice').value = share.price.toFixed(2);
+          }
           if (!share.url && share.text) document.getElementById('itemNoteInput').value = share.text;
-          if (share.url) fetchBookmarkMetadata(false);
+          if (share.url && !(share.title && share.image)) fetchBookmarkMetadata(false);
         }
       }
 
