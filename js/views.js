@@ -2562,7 +2562,9 @@
         const repGroup = document.getElementById('itemReplaceImageGroup');
         const repStatus = document.getElementById('itemReplaceImageStatus');
         const repInput = document.getElementById('itemReplaceImageInput');
+        const repUrlInput = document.getElementById('itemReplaceImageUrlInput');
         if (repInput) repInput.value = '';
+        if (repUrlInput) repUrlInput.value = '';
         if (repGroup) repGroup.style.display = (item && !isSwatch && !isNote) ? 'block' : 'none';
         if (repStatus && dataItem) {
           if (dataItem.driveFileId) repStatus.textContent = '✅ In Google Drive gespeichert';
@@ -2701,7 +2703,9 @@
         const repGroup = document.getElementById('dpReplaceImageGroup');
         const repStatus = document.getElementById('dpReplaceImageStatus');
         const repInput = document.getElementById('dpReplaceImageInput');
+        const repUrlInput = document.getElementById('dpReplaceImageUrlInput');
         if (repInput) repInput.value = '';
+        if (repUrlInput) repUrlInput.value = '';
         if (repGroup) repGroup.style.display = (!isSwatch && !isNote) ? 'block' : 'none';
         if (repStatus) {
           if (dataItem.driveFileId) repStatus.textContent = '✅ In Google Drive gespeichert';
@@ -3523,6 +3527,44 @@
           hintEl.textContent = '⚠️ Metadaten konnten nicht geladen werden.';
         }
       });
+      function resolveTargetItemAndFolder(item) {
+        let targetItem = item;
+        let targetFolderId = state.activeFolderId;
+        if (item.type === 'ref') {
+          const resolved = resolveBoardItem(item);
+          if (resolved && resolved.targetItem) {
+            targetItem = resolved.targetItem;
+            targetFolderId = resolved.targetFolderId;
+          }
+        } else {
+          const found = findItemWithFolder(item.id);
+          if (found) targetFolderId = found.fId;
+        }
+        return { targetItem, targetFolderId };
+      }
+
+      async function applyReplaceImageUrl(item, urlInputEl, statusEl, previewInputEl, onDone) {
+        if (!item || !urlInputEl) return;
+        const imgUrl = urlInputEl.value.trim();
+        if (!/^https?:\/\//i.test(imgUrl)) {
+          if (statusEl) statusEl.textContent = '⚠️ Bitte gültige http(s)-Bild-URL eingeben';
+          return;
+        }
+        const { targetItem, targetFolderId } = resolveTargetItemAndFolder(item);
+        targetItem.previewImageUrl = imgUrl;
+        delete targetItem.driveFileId;
+        delete targetItem.localDataUrl;
+        if (targetItem.type === 'image' && (targetItem.url || targetItem.sourceUrl)) {
+          targetItem.type = 'bookmark';
+        }
+        if (previewInputEl) previewInputEl.value = imgUrl;
+        urlInputEl.value = '';
+        if (statusEl) statusEl.textContent = '⚠️ Externer Bild-Link übernommen';
+        scheduleBoardSave(targetFolderId);
+        renderMainView();
+        if (onDone) await onDone();
+      }
+
       const dpRepBtn = document.getElementById('dpReplaceImageBtn');
       const dpRepInp = document.getElementById('dpReplaceImageInput');
       if (dpRepBtn && dpRepInp) {
@@ -3533,18 +3575,7 @@
           const statusEl = document.getElementById('dpReplaceImageStatus');
           if (statusEl) statusEl.textContent = 'Lade hoch…';
           try {
-            let targetItem = state.detailItem;
-            let targetFolderId = state.activeFolderId;
-            if (state.detailItem.type === 'ref') {
-              const resolved = resolveBoardItem(state.detailItem);
-              if (resolved && resolved.targetItem) {
-                targetItem = resolved.targetItem;
-                targetFolderId = resolved.targetFolderId;
-              }
-            } else {
-              const found = findItemWithFolder(state.detailItem.id);
-              if (found) targetFolderId = found.fId;
-            }
+            const { targetItem, targetFolderId } = resolveTargetItemAndFolder(state.detailItem);
             const fc = state.folderContents[targetFolderId];
             if (!fc) return;
             const upRes = await uploadRaindropImageBlob(file, file.name, targetItem.raindropId || targetItem.id, targetFolderId, fc);
@@ -3560,6 +3591,15 @@
           }
         });
       }
+      document.getElementById('dpReplaceImageUrlBtn')?.addEventListener('click', () => {
+        applyReplaceImageUrl(
+          state.detailItem,
+          document.getElementById('dpReplaceImageUrlInput'),
+          document.getElementById('dpReplaceImageStatus'),
+          document.getElementById('dpPreviewInput'),
+          () => openItemDetailPanel(state.detailItem)
+        );
+      });
       document.getElementById('dpSaveBtn')?.addEventListener('click', () => {
         if (!state.detailItem) return;
         const title = document.getElementById('dpTitleInput').value.trim();
@@ -3760,18 +3800,7 @@
           const statusEl = document.getElementById('itemReplaceImageStatus');
           if (statusEl) statusEl.textContent = 'Lade hoch…';
           try {
-            let targetItem = state.editingItem;
-            let targetFolderId = state.activeFolderId;
-            if (state.editingItem.type === 'ref') {
-              const resolved = resolveBoardItem(state.editingItem);
-              if (resolved && resolved.targetItem) {
-                targetItem = resolved.targetItem;
-                targetFolderId = resolved.targetFolderId;
-              }
-            } else {
-              const found = findItemWithFolder(state.editingItem.id);
-              if (found) targetFolderId = found.fId;
-            }
+            const { targetItem, targetFolderId } = resolveTargetItemAndFolder(state.editingItem);
             const fc = state.folderContents[targetFolderId];
             if (!fc) return;
             const upRes = await uploadRaindropImageBlob(file, file.name, targetItem.raindropId || targetItem.id, targetFolderId, fc);
@@ -3791,6 +3820,15 @@
           }
         });
       }
+      document.getElementById('itemReplaceImageUrlBtn')?.addEventListener('click', () => {
+        applyReplaceImageUrl(
+          state.editingItem,
+          document.getElementById('itemReplaceImageUrlInput'),
+          document.getElementById('itemReplaceImageStatus'),
+          document.getElementById('itemPreviewInput'),
+          () => updateBookmarkPreviewThumb()
+        );
+      });
 
       /* ========================================================================
          12c. INVENTORY PICKER & VERSCHIEBEN INS INVENTORY
