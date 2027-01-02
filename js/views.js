@@ -3543,6 +3543,17 @@
         return { targetItem, targetFolderId };
       }
 
+      async function trashUnusedDriveImage(driveFileId, excludeItemId, targetFolderId) {
+        if (!driveFileId || state.mode !== 'drive') return;
+        const fc = state.folderContents[targetFolderId];
+        if (!fc) return;
+        const stillUsed = (fc.board.items || []).some((it) => it.id !== excludeItemId && it.driveFileId === driveFileId);
+        if (!stillUsed) {
+          try { await DriveAdapter.trashFile(driveFileId); } catch (e) {}
+          fc.driveFiles = (fc.driveFiles || []).filter((df) => df.id !== driveFileId);
+        }
+      }
+
       async function applyReplaceImageUrl(item, urlInputEl, statusEl, previewInputEl, onDone) {
         if (!item || !urlInputEl) return;
         const imgUrl = urlInputEl.value.trim();
@@ -3551,12 +3562,14 @@
           return;
         }
         const { targetItem, targetFolderId } = resolveTargetItemAndFolder(item);
+        const oldDriveId = targetItem.driveFileId;
         targetItem.previewImageUrl = imgUrl;
         delete targetItem.driveFileId;
         delete targetItem.localDataUrl;
         if (targetItem.type === 'image' && (targetItem.url || targetItem.sourceUrl)) {
           targetItem.type = 'bookmark';
         }
+        await trashUnusedDriveImage(oldDriveId, targetItem.id, targetFolderId);
         if (previewInputEl) previewInputEl.value = imgUrl;
         urlInputEl.value = '';
         if (statusEl) statusEl.textContent = '⚠️ Externer Bild-Link übernommen';
@@ -3565,30 +3578,48 @@
         if (onDone) await onDone();
       }
 
+      async function handleReplaceImageUpload(item, file, statusEl, previewInputEl, onDone) {
+        if (!file || !item) return;
+        if (statusEl) statusEl.textContent = 'Lade hoch…';
+        try {
+          const { targetItem, targetFolderId } = resolveTargetItemAndFolder(item);
+          const fc = state.folderContents[targetFolderId];
+          if (!fc) return;
+          const oldDriveId = targetItem.driveFileId;
+          if (oldDriveId) {
+            await trashUnusedDriveImage(oldDriveId, targetItem.id, targetFolderId);
+          }
+          const upRes = await uploadRaindropImageBlob(file, file.name, targetItem.raindropId || targetItem.id, targetFolderId, fc);
+          if (!targetItem.type) targetItem.type = 'image';
+          if (upRes.driveFileId) targetItem.driveFileId = upRes.driveFileId;
+          else delete targetItem.driveFileId;
+          if (upRes.localDataUrl) targetItem.localDataUrl = upRes.localDataUrl;
+          else delete targetItem.localDataUrl;
+          targetItem.previewImageUrl = '';
+          if (previewInputEl) previewInputEl.value = '';
+          scheduleBoardSave(targetFolderId);
+          if (statusEl) statusEl.textContent = upRes.driveFileId ? '✅ In Google Drive gespeichert' : '✅ Lokal im Projekt gespeichert';
+          renderMainView();
+          if (onDone) await onDone();
+        } catch (err) {
+          if (statusEl) statusEl.textContent = '❌ Fehler: ' + err.message;
+        }
+      }
+
       const dpRepBtn = document.getElementById('dpReplaceImageBtn');
       const dpRepInp = document.getElementById('dpReplaceImageInput');
       if (dpRepBtn && dpRepInp) {
         dpRepBtn.addEventListener('click', () => dpRepInp.click());
         dpRepInp.addEventListener('change', async (e) => {
           const file = e.target.files && e.target.files[0];
-          if (!file || !state.detailItem) return;
-          const statusEl = document.getElementById('dpReplaceImageStatus');
-          if (statusEl) statusEl.textContent = 'Lade hoch…';
-          try {
-            const { targetItem, targetFolderId } = resolveTargetItemAndFolder(state.detailItem);
-            const fc = state.folderContents[targetFolderId];
-            if (!fc) return;
-            const upRes = await uploadRaindropImageBlob(file, file.name, targetItem.raindropId || targetItem.id, targetFolderId, fc);
-            targetItem.type = 'image';
-            if (upRes.driveFileId) targetItem.driveFileId = upRes.driveFileId;
-            if (upRes.localDataUrl) targetItem.localDataUrl = upRes.localDataUrl;
-            targetItem.previewImageUrl = '';
-            scheduleBoardSave(targetFolderId);
-            renderMainView();
-            await openItemDetailPanel(state.detailItem);
-          } catch (err) {
-            if (statusEl) statusEl.textContent = '❌ Fehler: ' + err.message;
-          }
+          await handleReplaceImageUpload(
+            state.detailItem,
+            file,
+            document.getElementById('dpReplaceImageStatus'),
+            document.getElementById('dpPreviewInput'),
+            () => openItemDetailPanel(state.detailItem)
+          );
+          dpRepInp.value = '';
         });
       }
       document.getElementById('dpReplaceImageUrlBtn')?.addEventListener('click', () => {
@@ -3796,28 +3827,14 @@
         itemRepImgBtn.addEventListener('click', () => itemRepImgInput.click());
         itemRepImgInput.addEventListener('change', async (e) => {
           const file = e.target.files && e.target.files[0];
-          if (!file || !state.editingItem) return;
-          const statusEl = document.getElementById('itemReplaceImageStatus');
-          if (statusEl) statusEl.textContent = 'Lade hoch…';
-          try {
-            const { targetItem, targetFolderId } = resolveTargetItemAndFolder(state.editingItem);
-            const fc = state.folderContents[targetFolderId];
-            if (!fc) return;
-            const upRes = await uploadRaindropImageBlob(file, file.name, targetItem.raindropId || targetItem.id, targetFolderId, fc);
-            targetItem.type = 'image';
-            if (upRes.driveFileId) targetItem.driveFileId = upRes.driveFileId;
-            if (upRes.localDataUrl) targetItem.localDataUrl = upRes.localDataUrl;
-            targetItem.previewImageUrl = '';
-            document.getElementById('itemPreviewInput').value = '';
-            updateBookmarkPreviewThumb();
-            scheduleBoardSave(targetFolderId);
-            if (statusEl) statusEl.textContent = upRes.driveFileId ? '✅ In Google Drive gespeichert' : '✅ Lokal im Projekt gespeichert';
-            renderMainView();
-          } catch (err) {
-            if (statusEl) statusEl.textContent = '❌ Fehler: ' + err.message;
-          } finally {
-            itemRepImgInput.value = '';
-          }
+          await handleReplaceImageUpload(
+            state.editingItem,
+            file,
+            document.getElementById('itemReplaceImageStatus'),
+            document.getElementById('itemPreviewInput'),
+            () => updateBookmarkPreviewThumb()
+          );
+          itemRepImgInput.value = '';
         });
       }
       document.getElementById('itemReplaceImageUrlBtn')?.addEventListener('click', () => {
